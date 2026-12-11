@@ -57,10 +57,10 @@ import Darwin
         for index in 256..<288 { bytes[index] = UInt8(index & 255) }
         return bytes
     }
-    static func stagedManifest(_ original: NativeRuntimeManifest, omitCompilerHistory: Bool) throws -> NativeRuntimeManifest {
+    static func stagedManifest(_ original: NativeRuntimeManifest, omitting paths: [String] = []) throws -> NativeRuntimeManifest {
         let identity = try NativeRuntimeManifest.imageIdentity(gameImage(original))
         var previous = original.previousFiles
-        if omitCompilerHistory { for path in compilerPaths { previous.removeValue(forKey: path) } }
+        for path in paths { previous.removeValue(forKey: path) }
         return .init(schema: original.schema, backend: original.backend, gameVersion: original.gameVersion,
             executable: .init(relativePath: original.executable.relativePath, uuid: identity.uuid, textSHA256: identity.textSHA256),
             files: original.files, injectedDylibs: original.injectedDylibs, scriptRoots: original.scriptRoots,
@@ -147,9 +147,19 @@ import Darwin
             try check(bytes.count == file.size && NativeRuntimeFiles.hash(bytes) == file.sha256, "Legacy release bytes do not match inventory: \(file.path)")
             try check(desired[file.path] != nil || candidate.retiredFiles[file.path] != nil, "Legacy runtime file is neither retained nor retired: \(file.path)")
         }
+        var changedCompilers = [String]()
         for path in compilerPaths {
             guard let old = inventory.files.first(where: { $0.path == path }) else { throw NativeRuntimeError(message: "Legacy compiler absent: \(path)") }
-            try check(desired[path] != old.sha256, "Regression requires actual old/new compiler bytes to differ: \(path)")
+            if desired[path] != old.sha256 { changedCompilers.append(path) }
+        }
+        if inventory.version.hasPrefix("1.") {
+            try check(changedCompilers == compilerPaths, "Legacy compiler test requires both compiler files to differ")
+        }
+        // A new game build may retain the current compiler pair. Exercise the
+        // same preflight and rollback using an actual changed runtime file.
+        let changed = inventory.files.filter { desired[$0.path] != nil && desired[$0.path] != $0.sha256 }
+        guard let omitted = changedCompilers.sorted().first ?? changed.map(\.path).sorted().first else {
+            throw NativeRuntimeError(message: "Upgrade fixture requires a changed managed file.")
         }
 
         let parent = fm.temporaryDirectory.appendingPathComponent("nightcity-release-upgrade-" + UUID().uuidString).resolvingSymlinksInPath()
@@ -161,20 +171,20 @@ import Darwin
             let relative = "native20/payload/" + file.path
             try copy(try NativeRuntimeFiles.checked(candidateResources, relative), try NativeRuntimeFiles.checked(resources, relative))
         }
-        let staged = try stagedManifest(candidate, omitCompilerHistory: false)
+        let staged = try stagedManifest(candidate)
         func writeManifest(_ manifest: NativeRuntimeManifest) throws {
             try NativeRuntimeFiles.write(JSONEncoder().encode(manifest), to: resources.appendingPathComponent(NativeRuntimeManifest.manifestRelative))
         }
 
         // Reproduce the released 2.0 omission. This must refuse at preflight,
         // without a receipt or even one runtime-file apply callback.
-        try writeManifest(stagedManifest(candidate, omitCompilerHistory: true))
+        try writeManifest(stagedManifest(candidate, omitting: changedCompilers.isEmpty ? [omitted] : changedCompilers))
         let refused = try Fixture(parent: parent, name: "missing-compiler-history", legacy: legacy, inventory: inventory, candidate: candidate)
         var refusedApplies = 0
-        try refuses("engine/tools/libscc_lib.dylib") {
+        try refuses(omitted) {
             try NativeRuntimeInstallation.install(gameRoot: refused.game, resources: resources, gameClosed: { true }, didApply: { _ in refusedApplies += 1 })
         }
-        try check(refusedApplies == 0, "Rejected compiler history modified runtime files")
+        try check(refusedApplies == 0, "Rejected file history modified runtime files")
         try refused.verifyOriginal(inventory, candidate: candidate)
         try fm.removeItem(at: refused.game)
 
@@ -246,7 +256,8 @@ import Darwin
             "legacyVersion": inventory.version, "legacyArchive": inventory.archive, "legacyArchiveSHA256": inventory.archiveSHA256,
             "legacyFiles": inventory.files.count, "candidateResources": candidateResources.path,
             "candidateManifestSHA256": candidateDigest, "candidateFiles": candidate.files.count,
-            "omittedCompilerHistoryRefusedBeforeApply": true, "completeUpgradePassed": true,
+            "omittedHistoryPath": omitted, "omittedHistoryRefusedBeforeApply": true,
+            "omittedCompilerHistoryRefusedBeforeApply": !changedCompilers.isEmpty, "completeUpgradePassed": true,
             "exactLegacyBackupsPassed": true, "userDataPreserved": true, "finalWriteRollbackPassed": true,
             "deletedCompilerRepairPassed": true,
             "retryAfterRollbackPassed": true, "checks": checks, "gameLaunched": false

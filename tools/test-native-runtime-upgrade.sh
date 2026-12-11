@@ -10,7 +10,7 @@ python3 - "$UPGRADE_TEST_DIR" "$@" <<'PY'
 import argparse, hashlib, json, pathlib, stat, sys, zipfile
 temp = pathlib.Path(sys.argv[1])
 p = argparse.ArgumentParser(description='Test actual published legacy runtime migration without launching a game.')
-p.add_argument('--inventory', type=pathlib.Path, required=True)
+p.add_argument('--inventory', type=pathlib.Path, default=pathlib.Path('native25/upgrade-history.json'))
 p.add_argument('--legacy-version', default='1.9.0')
 p.add_argument('--legacy-archive', type=pathlib.Path)
 p.add_argument('--candidate-resources', type=pathlib.Path, required=True)
@@ -20,11 +20,14 @@ releases = [r for r in json.loads(a.inventory.read_text())['releases'] if r['ver
 if len(releases) != 1:
     raise SystemExit('Inventory must identify exactly one requested legacy release')
 release = releases[0]
+if not a.legacy_archive and not release.get('archive'):
+    p.error('Pass --legacy-archive for the requested release ZIP.')
 archive = (a.legacy_archive or pathlib.Path(release['archive'])).resolve(strict=True)
+expected = release.get('archiveSHA256') or release.get('sha256')
 h = hashlib.sha256()
 with archive.open('rb') as f:
     for block in iter(lambda: f.read(1024 * 1024), b''): h.update(block)
-if h.hexdigest() != release['archiveSHA256']:
+if h.hexdigest() != expected:
     raise SystemExit('Published ZIP hash does not match inventory')
 legacy = temp / 'published-legacy'
 legacy.mkdir()
@@ -39,13 +42,14 @@ with zipfile.ZipFile(archive) as z:
         if len(matches) != 1 or stat.S_ISLNK(matches[0].external_attr >> 16):
             raise SystemExit('Legacy archive entry is absent, ambiguous or linked')
         data = z.read(matches[0])
-        if len(data) != record['size'] or hashlib.sha256(data).hexdigest() != record['sha256']:
+        if len(data) != record.get('size', len(data)) or hashlib.sha256(data).hexdigest() != record['sha256']:
             raise SystemExit('Legacy file hash does not match published inventory: ' + record['path'])
+        record['size'] = len(data)
         dest = legacy.joinpath(*rel.parts)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
         dest.chmod(0o755 if record['path'].endswith('.dylib') or record['path'] == 'engine/tools/scc' else 0o644)
-selected = {k: release[k] for k in ('version', 'archiveSHA256', 'files')}
+selected = dict(version=release['version'], archiveSHA256=expected, files=release['files'])
 selected['archive'] = str(archive)
 (temp / 'inventory.json').write_text(json.dumps(selected))
 (temp / 'candidate-path').write_text(str(a.candidate_resources.resolve(strict=True)))

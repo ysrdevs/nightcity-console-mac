@@ -24,7 +24,9 @@ class UpgradeHistoryTests(unittest.TestCase):
             'unrelated': {'preserved': True}}
 
     def test_all_published_versions_and_both_compilers(self):
-        self.assertEqual({r['version'] for r in self.registry['releases']}, {'1.6.0','1.6.1','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0'})
+        self.assertEqual({r['version'] for r in self.registry['releases']},
+                         {'1.6.0','1.6.1','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0',
+                          '2.0.0','2.0.1','2.0.2','2.0.3'})
         result = history.merge_history(self.manifest, self.registry)
         for release in self.registry['releases']:
             paths = {r['path'] for r in release['files']}
@@ -36,6 +38,18 @@ class UpgradeHistoryTests(unittest.TestCase):
         self.assertEqual(result['unrelated'], self.manifest['unrelated'])
         self.assertIn('c'*64, result['previousFiles']['engine/tools/scc'])
         self.assertIn('d'*64, result['retiredFiles']['red4ext/red4ext_hooks.js'])
+
+    def test_native_archives_cover_latest_compiler_and_runtime(self):
+        validation = json.loads((ROOT / 'docs/RELEASE-2.0.3-VALIDATION.json').read_text())
+        archives = {r['version']: r for r in self.registry['releases'] if r['version'].startswith('2.0.')}
+        self.assertEqual(archives['2.0.3']['sha256'], validation['artifacts']['NightCity-Console-for-Mac.zip']['sha256'])
+        payloads = {v: {r['path']: r['sha256'] for r in item['files']} for v, item in archives.items()}
+        self.assertEqual(payloads['2.0.0'], payloads['2.0.1'])
+        for files in payloads.values():
+            self.assertIn('red4ext/plugins/NightCityRuntime/NightCityRuntime.dylib', files)
+            self.assertEqual(len(files), 108)
+        changed = {p for p, h in payloads['2.0.3'].items() if payloads['2.0.2'][p] != h}
+        self.assertEqual(changed, set(validation['changedInstalledPayloads']))
 
     def test_deterministic_idempotent_and_nonmutating(self):
         before = copy.deepcopy(self.manifest)
