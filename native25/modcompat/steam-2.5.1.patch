@@ -1,0 +1,67 @@
+diff --git a/_tools/nctool/NightCityModCompatibility.cs b/_tools/nctool/NightCityModCompatibility.cs
+index a4d3192..2bb7395 100644
+--- a/_tools/nctool/NightCityModCompatibility.cs
++++ b/_tools/nctool/NightCityModCompatibility.cs
+@@ -16,17 +16,29 @@ public static class NightCityModCompatibility
+     static JsonDocument Catalog() => JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "nightcity-mod-compat.json")));
+
+-    public static bool IsGame25(string game)
++    static string ReadGameProperty(string info, string key)
+     {
+-        var info = Path.Combine(game, "Cyberpunk2077.app", "Contents", "Info.plist");
+-        if (!File.Exists(info)) throw new InvalidOperationException("Game Info.plist is missing; select the Cyberpunk 2077 folder.");
+         var start = new ProcessStartInfo("/usr/bin/plutil") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+-        foreach (var arg in new[] { "-extract", "CFBundleShortVersionString", "raw", "-o", "-", info }) start.ArgumentList.Add(arg);
++        foreach (var arg in new[] { "-extract", key, "raw", "-o", "-", info }) start.ArgumentList.Add(arg);
+         using var process = Process.Start(start)!;
+-        var version = process.StandardOutput.ReadToEnd().Trim();
++        var value = process.StandardOutput.ReadToEnd().TrimEnd('\r', '\n');
+         process.StandardError.ReadToEnd(); process.WaitForExit();
+-        if (process.ExitCode != 0) throw new InvalidOperationException("Cannot read the game's version; reinstall or select a complete game folder.");
+-        return version == "2.5.0";
++        if (process.ExitCode != 0 || value.Length == 0) throw new InvalidOperationException($"Cannot read {key} from the selected game's Info.plist.");
++        return value;
+     }
+
++    // Import preview copies only Info.plist. The launcher independently verifies the game image.
++    internal static string GameVersion(string info)
++    {
++        var version = ReadGameProperty(info, "CFBundleShortVersionString");
++        if (version == "2.5.1" && (ReadGameProperty(info, "CFBundleIdentifier") != "com.cdprojektred.cyberpunk.steam"
++                                 || ReadGameProperty(info, "CFBundleVersion") != "5832355"))
++            throw new InvalidOperationException("Cyberpunk 2077 2.5.1 requires the supported macOS Steam build 5832355.");
++        return version;
++    }
++
++    internal static bool UsesCompatibility(string version) => version is "2.5.0" or "2.5.1";
++    public static bool IsGame25(string game) =>
++        UsesCompatibility(GameVersion(Path.Combine(game, "Cyberpunk2077.app", "Contents", "Info.plist")));
++
+     static void RequireRegularPath(string file, string root)
+     {
+diff --git a/_tools/nctool/ModImport.cs b/_tools/nctool/ModImport.cs
+index e58ff93..41d6aad 100644
+--- a/_tools/nctool/ModImport.cs
++++ b/_tools/nctool/ModImport.cs
+@@ -176,13 +176,5 @@ public static class ModImport
+         if (beforeHash != Hash(source)) Fail("ZIP changed while preparing; try again.");
+     }
+-    static string Version(string game)
+-    {
+-        var info = Checked(game, Info);
+-        var start = new ProcessStartInfo("/usr/bin/plutil") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+-        foreach (var a in new[] { "-extract", "CFBundleShortVersionString", "raw", "-o", "-", info }) start.ArgumentList.Add(a);
+-        using var process = Process.Start(start)!; var result = process.StandardOutput.ReadToEnd().Trim(); process.StandardError.ReadToEnd(); process.WaitForExit();
+-        if (process.ExitCode != 0 || result.Length == 0) Fail("Cannot read the selected game's version.");
+-        return result;
+-    }
++    static string Version(string game) => NightCityModCompatibility.GameVersion(Checked(game, Info));
+     static int Marker(string path, string marker)
+     {
+@@ -268,5 +260,5 @@ public static class ModImport
+         try
+         {
+-            if (report.GameVersion == "2.5.0")
++            if (NightCityModCompatibility.UsesCompatibility(report.GameVersion))
+             {
+                 var realScripts = Checked(game, "r6/scripts");

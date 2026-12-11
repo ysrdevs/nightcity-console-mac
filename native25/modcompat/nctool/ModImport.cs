@@ -175,15 +175,7 @@ public static class ModImport
         }
         if (beforeHash != Hash(source)) Fail("ZIP changed while preparing; try again.");
     }
-    static string Version(string game)
-    {
-        var info = Checked(game, Info);
-        var start = new ProcessStartInfo("/usr/bin/plutil") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (var a in new[] { "-extract", "CFBundleShortVersionString", "raw", "-o", "-", info }) start.ArgumentList.Add(a);
-        using var process = Process.Start(start)!; var result = process.StandardOutput.ReadToEnd().Trim(); process.StandardError.ReadToEnd(); process.WaitForExit();
-        if (process.ExitCode != 0 || result.Length == 0) Fail("Cannot read the selected game's version.");
-        return result;
-    }
+    static string Version(string game) => NightCityModCompatibility.GameVersion(Checked(game, Info));
     static int Marker(string path, string marker)
     {
         var lower = path.ToLowerInvariant();
@@ -267,7 +259,7 @@ public static class ModImport
         }
         try
         {
-            if (report.GameVersion == "2.5.0")
+            if (NightCityModCompatibility.UsesCompatibility(report.GameVersion))
             {
                 var realScripts = Checked(game, "r6/scripts");
                 if (Directory.Exists(realScripts)) Inventory(realScripts); // Validate before recursive compatibility reads.

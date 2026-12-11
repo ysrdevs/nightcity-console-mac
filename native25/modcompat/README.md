@@ -8,8 +8,12 @@ The complete patch applies at the recorded `cyberpunk-savekit-mac` base commit.
 
 ## Runtime behavior
 
-`nctool compat25 <gameDir>` reads the real app's Info.plist. It returns 0 without
-changes outside game 2.5.0. On 2.5 it checks all targets before writing, accepts
+`nctool compat25 <gameDir>` reads the selected app's Info.plist. The existing
+2.5.0 adapters also apply to 2.5.1 for the macOS Steam build 5832355
+(`com.cdprojektred.cyberpunk.steam`). For 2.5.1, missing or different build
+or storefront metadata stops compatibility and mod import before deployment.
+The launcher separately checks the executable identity. Other versions retain
+the previous `compat25` no-op. On supported builds it checks all targets before writing, accepts
 already adapted code, and applies changes through atomic file replacements with
 rollback if a write fails. Validated input bytes are retained, so edits made
 between planning and applying also refuse before any write. Unsupported versions, duplicate cores and edited
@@ -38,7 +42,8 @@ adaptations do not add extra installed script files.
 ## Source/build inputs
 
 To reproduce the helper changes, check out the pinned `cyberpunk-savekit-mac`
-base, apply `nctool-compat.patch`, `archive-repack.patch`, and then `import-preview.patch`, populate `_refs/WolvenKit` at its recorded
+base, apply `nctool-compat.patch`, `archive-repack.patch`, `import-preview.patch`,
+then `steam-2.5.1.patch`. Populate `_refs/WolvenKit` at its recorded
 commit and apply `wolvenkit-raw-buffers.patch`. The latter patch predates this
 release. Build the pinned Kraken source for Apple Silicon/macOS 15.5, then use
 that `libkraken.dylib` as the native input and publish with .NET 8:
@@ -102,7 +107,8 @@ python3 tools/test-modcompat.py --dotnet /path/to/dotnet \
 
 These create disposable fake game folders and test source/bundled layouts,
 repeat application, retained unrelated edits, refusal of modified targets and
-unknown versions, 2.3.1 no-op behavior, rollback, actual Equipment ZIP contents
+unknown versions, 2.5.1 Steam import preflight, storefront and build refusal,
+2.3.1 and 2.5.2 no-op behavior, rollback, actual Equipment ZIP contents
 installation, and actual VA 1.6.0 ZIP installation/resource validation. VA has
 optional Equipment imports that must not require an installed Equipment core. The Cyberware bundle fixture is synthesized from the pristine
 pinned source; it is not claimed to be a downloaded Nexus ZIP test. The installed
@@ -169,8 +175,41 @@ The offline tests use disposable game folders, including mid-transaction
 failure/rollback, stale approvals, malformed packages, native blockers,
 foundation preservation, `r6/input`, and exact reviewed payload deployment.
 The running-game refusal check compiles a tiny sleeping process with the game's
-process name; it never launches Cyberpunk. For an isolated incremental build,
-compile the current Program.cs, ModImport.cs and NightCityModCompatibility.cs
-against the accepted helper's WolvenKit.RED4/Common/Core assemblies. Copy the
-complete accepted helper directory and replace only `nctool.dll`; preserve its
-apphost, deps/runtimeconfig files, native Kraken library and other dependencies.
+process name; it never launches Cyberpunk.
+
+## Reproduce the 2.5.1 helper pin
+
+Use .NET SDK 8.0.422 in an empty build directory with the patched checkout
+at `source/` and a copy of the accepted 2.0.3 helper input at `publish/`.
+The incremental build preserves the apphost, deps/runtimeconfig files, native
+Kraken library, compatibility catalog and other dependencies. The path map
+keeps the managed assembly reproducible in a different build directory.
+
+```sh
+cat > helper.csproj <<'XML'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>nctool</AssemblyName>
+    <PathMap>$(MSBuildProjectDirectory)=/nctool</PathMap>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="WolvenKit.RED4"><HintPath>publish/WolvenKit.RED4.dll</HintPath></Reference>
+    <Reference Include="WolvenKit.Common"><HintPath>publish/WolvenKit.Common.dll</HintPath></Reference>
+    <Reference Include="WolvenKit.Core"><HintPath>publish/WolvenKit.Core.dll</HintPath></Reference>
+    <Compile Include="source/_tools/nctool/Program.cs" />
+    <Compile Include="source/_tools/nctool/ModImport.cs" />
+    <Compile Include="source/_tools/nctool/NightCityModCompatibility.cs" />
+  </ItemGroup>
+</Project>
+XML
+dotnet build helper.csproj --configuration Release --disable-build-servers
+cp bin/Release/net8.0/nctool.dll publish/nctool.dll
+shasum -a 256 publish/nctool.dll
+```
+
+Compare the resulting digest with `accepted-helper.json` before release staging.

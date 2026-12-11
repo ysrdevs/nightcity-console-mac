@@ -2,6 +2,7 @@
 """Exercise the real nctool CLI against disposable game/mod fixtures only."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -30,11 +31,11 @@ def main():
                 for p in root.rglob('*') if p.is_file()}
     with tempfile.TemporaryDirectory(prefix='nightcity-modcompat-') as temp:
         root = Path(temp)
-        def game(name, version='2.5.0'):
+        def game(name, version='2.5.0', **metadata):
             path = root / name
             info = path / 'Cyberpunk2077.app/Contents/Info.plist'
             info.parent.mkdir(parents=True)
-            info.write_bytes(plistlib.dumps({'CFBundleShortVersionString': version}))
+            info.write_bytes(plistlib.dumps({'CFBundleShortVersionString': version, **metadata}))
             (path / 'r6/scripts').mkdir(parents=True)
             return path
         def cyberware(path, bundled=False):
@@ -74,6 +75,49 @@ def main():
         run('compat25', split); assert hashes(split) == after
         passed += ['source layout and Equipment core adaptation', 'unrelated user customization preserved', 'already-adapted idempotence']
 
+        steam = dict(CFBundleIdentifier='com.cdprojektred.cyberpunk.steam', CFBundleVersion='5832355')
+        updated = game('steam-251', '2.5.1', **steam)
+        cyberware(updated); equipment(updated)
+        before = hashes(updated); run('compat25', updated); adapted = hashes(updated)
+        assert sorted(p for p in before if before[p] != adapted[p]) == sorted(changed)
+        assert all(adapted[p] == after[p] for p in changed)
+        run('compat25', updated); assert hashes(updated) == adapted
+        passed.append('Steam 2.5.1 applies the same EX adaptations once')
+
+        for name, metadata in [('missing', {}), ('other-store', dict(steam, CFBundleIdentifier='com.cdprojektred.cyberpunk.gog')),
+                               ('other-build', dict(steam, CFBundleVersion='5832356'))]:
+            refused = game('refuse-' + name, '2.5.1', **metadata)
+            cyberware(refused); equipment(refused)
+            before = hashes(refused)
+            assert run('compat25', refused, success=False).returncode == 2
+            assert run('prepare-import', args.equipment_zip, refused, root / ('blocked-' + name), success=False).returncode == 2
+            assert hashes(refused) == before
+        passed.append('missing, other-store and other-build 2.5.1 metadata refused without writes')
+
+        preview = game('preview-251', '2.5.1', **steam)
+        source = root / 'source-251'; cyberware(source)
+        workspace = root / 'workspace-251'
+        before = hashes(preview); original = hashes(source)
+        run('prepare-import', source, preview, workspace)
+        report = json.loads((workspace / 'report.json').read_text())
+        assert report['gameVersion'] == '2.5.1' and not report['issues']
+        assert hashes(preview) == before and hashes(source) == original
+        override = 'r6/scripts/CyberwareEx/Overrides/EquipmentSystemPlayerData.reds'
+        assert hashes(workspace / 'game')[override] == adapted[override]
+        passed.append('Steam 2.5.1 preview adapts staged scripts only')
+
+        cyberware(preview)
+        invalid = preview / override
+        invalid.write_text(invalid.read_text().replace('if !IsDefined(owner)', 'if true || !IsDefined(owner)', 1))
+        before = hashes(preview)
+        rejected = root / 'rejected-251'
+        run('prepare-import', args.equipment_zip, preview, rejected, success=False)
+        report = json.loads((rejected / 'report.json').read_text())
+        assert any(i['code'] == 'preparationFailed' and i['blocking'] and 'UpdateArmSlot' in i['message']
+                   for i in report['issues']), report['issues']
+        assert hashes(preview) == before
+        passed.append('Steam 2.5.1 preview blocks modified installed methods before staging')
+
         bundled = game('synthetic-bundle'); cyberware(bundled, True)
         run('compat25', bundled); after = hashes(bundled); run('compat25', bundled); assert hashes(bundled) == after
         passed.append('synthetic bundled Cyberware layout; not a downloaded Nexus ZIP')
@@ -96,9 +140,10 @@ def main():
         before = hashes(unknown); run('compat25', unknown, success=False); assert hashes(unknown) == before
         passed.append('unknown mod version preserved and rejected')
 
-        old = game('old', '2.3.1'); cyberware(old); equipment(old)
-        before = hashes(old); run('compat25', old); assert hashes(old) == before
-        passed.append('2.3.1 unchanged')
+        for version in ('2.3.1', '2.5.2'):
+            other = game('other-' + version, version, **steam); cyberware(other); equipment(other)
+            before = hashes(other); run('compat25', other); assert hashes(other) == before
+            passed.append(version + ' unchanged')
 
         rollback = game('rollback'); cyberware(rollback); equipment(rollback)
         locked = rollback / 'r6/scripts/EquipmentEx'; locked.chmod(0o555)

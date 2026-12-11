@@ -15,18 +15,30 @@ public static class NightCityModCompatibility
         .Select(m => m.Value).Where(t => !string.IsNullOrWhiteSpace(t) && !t.StartsWith("//") && !t.StartsWith("/*"))));
     static JsonDocument Catalog() => JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "nightcity-mod-compat.json")));
 
-    public static bool IsGame25(string game)
+    static string ReadGameProperty(string info, string key)
     {
-        var info = Path.Combine(game, "Cyberpunk2077.app", "Contents", "Info.plist");
-        if (!File.Exists(info)) throw new InvalidOperationException("Game Info.plist is missing; select the Cyberpunk 2077 folder.");
         var start = new ProcessStartInfo("/usr/bin/plutil") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (var arg in new[] { "-extract", "CFBundleShortVersionString", "raw", "-o", "-", info }) start.ArgumentList.Add(arg);
+        foreach (var arg in new[] { "-extract", key, "raw", "-o", "-", info }) start.ArgumentList.Add(arg);
         using var process = Process.Start(start)!;
-        var version = process.StandardOutput.ReadToEnd().Trim();
+        var value = process.StandardOutput.ReadToEnd().TrimEnd('\r', '\n');
         process.StandardError.ReadToEnd(); process.WaitForExit();
-        if (process.ExitCode != 0) throw new InvalidOperationException("Cannot read the game's version; reinstall or select a complete game folder.");
-        return version == "2.5.0";
+        if (process.ExitCode != 0 || value.Length == 0) throw new InvalidOperationException($"Cannot read {key} from the selected game's Info.plist.");
+        return value;
     }
+
+    // Import preview copies only Info.plist. The launcher independently verifies the game image.
+    internal static string GameVersion(string info)
+    {
+        var version = ReadGameProperty(info, "CFBundleShortVersionString");
+        if (version == "2.5.1" && (ReadGameProperty(info, "CFBundleIdentifier") != "com.cdprojektred.cyberpunk.steam"
+                                 || ReadGameProperty(info, "CFBundleVersion") != "5832355"))
+            throw new InvalidOperationException("Cyberpunk 2077 2.5.1 requires the supported macOS Steam build 5832355.");
+        return version;
+    }
+
+    internal static bool UsesCompatibility(string version) => version is "2.5.0" or "2.5.1";
+    public static bool IsGame25(string game) =>
+        UsesCompatibility(GameVersion(Path.Combine(game, "Cyberpunk2077.app", "Contents", "Info.plist")));
 
     static void RequireRegularPath(string file, string root)
     {
