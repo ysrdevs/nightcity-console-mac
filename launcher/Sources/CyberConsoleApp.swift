@@ -7,7 +7,6 @@ enum Const {
     // Use the version of the running signed app for update checks and support
     // exports. A source constant misreported the 2.0.1 hotfix as 2.0.0.
     static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
-    static let supportedGameVersions = ["2.3.1", "2.5.0"]
     // Payload files that only work on game 2.3.1: the RED4ext AddressLib is a 2.3.1 address list, and on any
     // other version RED4ext would resolve its hashes to the wrong code.
     static let payload231Only: Set<String> = ["cyberpunk2077_addresses.json"]
@@ -32,6 +31,7 @@ final class Model: ObservableObject {
     @Published var status: String = ""
     @Published var installed: Bool = false
     @Published var gameVersion: String? = nil
+    @Published private(set) var gameCompatibilityError: String?
     @Published var updateText: String? = nil      // set when a newer release is found on GitHub
     @Published var updateURL: String? = nil
     @Published var updateTag: String? = nil        // the new release tag (for the "What's new in ..." title)
@@ -92,6 +92,10 @@ final class Model: ObservableObject {
         guard !busy else { status = "Please wait for the current operation to finish."; return false }
         refreshRunningGame()
         guard !gameIsRunning else { status = "Quit Cyberpunk 2077 before installing or removing mods."; return false }
+        guard gameFound else { status = "Game not found."; return false }
+        // The game may have updated while an install or mod preview was open.
+        refreshGameCompatibility()
+        if let gameCompatibilityError { status = gameCompatibilityError; return false }
         return true
     }
 
@@ -105,8 +109,7 @@ final class Model: ObservableObject {
 
     func installOptionalMods(ids: Set<String>) {
         guard canChangeGameFiles() else { return }
-        gameVersion = readGameVersion()
-        guard native25Active else { status = "These optional packs require Cyberpunk 2077 2.5.0."; return }
+        guard native25Active, installed else { status = "Install the matching Steam 2.5 runtime before adding optional packs."; return }
         guard !ids.isEmpty else { status = "Select at least one optional mod."; return }
         do {
             let catalog = try OptionalModCatalog.load(resources: Bundle.main.resourceURL)
@@ -136,8 +139,8 @@ final class Model: ObservableObject {
               FileManager.default.fileExists(atPath: d.appendingPathComponent("RED4ext.dylib").path) else { return nil }
         return d
     }
-    var nativeRuntime25: Bool { (gameVersion ?? readGameVersion()) == "2.5.0" }
-    var native25Active: Bool { nativeRuntime25 && (native25Root() != nil || Bundle.main.resourceURL.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent(NativeRuntimeManifest.manifestRelative).path) } == true) }
+    var nativeRuntime25: Bool { NativeRuntimeManifest.isNativeVersion(gameVersion ?? readGameVersion()) }
+    var native25Active: Bool { nativeRuntime25 && gameCompatibilityError == nil }
     // red4ext-relative paths of every file in the native25 tree.
     func native25Files(_ root: URL) -> [String] {
         let fm = FileManager.default
@@ -226,7 +229,7 @@ final class Model: ObservableObject {
     // NightCity (e.g. from Steam) does not load declarations of plugin natives nobody registers - which stops the
     // game at startup with "Failed to initialize scripts data!". With a separate output file scc also puts the
     // vanilla cache back if an earlier compile had overwritten it (from its final.redscripts.bk).
-    var separateScriptCache: Bool { (gameVersion ?? readGameVersion()) == "2.5.0" }
+    var separateScriptCache: Bool { nativeRuntime25 }
     var moddedScriptCache: String { "\(gamePath)/r6/cache/modded/final.redscripts" }
 
     private func compileScripts() -> String? {
@@ -284,12 +287,30 @@ final class Model: ObservableObject {
         refresh()
     }
 
-    func refresh() {
+    private func refreshGameCompatibility() {
         gameVersion = readGameVersion()
-        installed = nativeRuntime25 ? ((try? Bundle.main.resourceURL.map { try NativeRuntimeInstallation.matchingReceipt(gameRoot: URL(fileURLWithPath: gamePath), resources: $0) }) == true) : fullyInstalled()
+        gameCompatibilityError = nil
+        installed = false
+        guard gameFound else { return }
+        if nativeRuntime25 {
+            guard let resources = Bundle.main.resourceURL else { gameCompatibilityError = "Bundle resources missing."; return }
+            do {
+                installed = try NativeRuntimeInstallation.matchingReceipt(gameRoot: URL(fileURLWithPath: gamePath), resources: resources)
+            } catch { gameCompatibilityError = error.localizedDescription }
+        } else if gameVersion == "2.3.1" {
+            installed = fullyInstalled()
+        } else {
+            gameCompatibilityError = "Unsupported game version (\(gameVersion ?? "unknown")). Select a supported Steam installation."
+        }
+    }
+
+    func refresh() {
+        refreshGameCompatibility()
         refreshMods()
         if !gameFound {
             status = "Cyberpunk 2077 not found here - click Browse to locate it."
+        } else if let gameCompatibilityError {
+            status = gameCompatibilityError
         } else {
             let v = gameVersion.map { " (v\($0))" } ?? ""
             status = "Game found\(v)" + (installed ? " · NightCity Console installed" : " · not installed yet")
@@ -544,7 +565,6 @@ final class Model: ObservableObject {
         guard canChangeGameFiles() else { return }
         guard gameFound else { status = "Game not found."; return }
         guard let res = Bundle.main.resourceURL else { status = "Bundle resources missing."; return }
-        gameVersion = readGameVersion()   // the game may have been updated since the app started
         needsDiskAccess = false
         let fm = FileManager.default
         if nativeRuntime25 {
@@ -750,7 +770,8 @@ final class Model: ObservableObject {
         guard !gameIsRunning else { status = "Cyberpunk 2077 is already running."; return }
         guard gameFound else { status = "Game not found."; return }
         guard !busy else { status = "Please wait for the current operation to finish."; return }
-        gameVersion = readGameVersion()      // a game update while the app was open changes which files belong
+        refreshGameCompatibility()
+        if let gameCompatibilityError { status = gameCompatibilityError; return }
         if nativeRuntime25 { playNativeRuntime(); return }
         guard gameVersion == "2.3.1" else { status = "This game version is unsupported; launch was stopped."; return }
         if FileManager.default.fileExists(atPath: "\(gamePath)/\(NativeRuntimeInstallation.receiptPath)") {
@@ -867,7 +888,7 @@ final class Model: ObservableObject {
                 try NativeRuntimeFiles.write(bytes, to: target)
             }
         }
-        try NativeRuntimeLaunch.ensureEntitlements(gameRoot: root, inherited: ProcessInfo.processInfo.environment)
+        try NativeRuntimeLaunch.ensureEntitlements(gameRoot: root, resources: resources, inherited: ProcessInfo.processInfo.environment)
     }
     private func playNativeRuntime() {
         guard let resources = Bundle.main.resourceURL else { status = "Bundle resources missing."; return }
@@ -876,14 +897,13 @@ final class Model: ObservableObject {
         busy = true; status = "Checking native runtime and compiling scripts…"; busyDetail = status
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                let (manifest, _) = try NativeRuntimeManifest.load(resources: resources)
-                try manifest.verifyGame(root: root)
+                let (manifest, _) = try NativeRuntimeManifest.load(resources: resources, forGame: root)
                 _ = try NativeRuntimeLaunch.cleanEnvironment(ProcessInfo.processInfo.environment)
                 if manifest.requiresPreparedPackages && NativeRuntimePackagePreparation.withLaunch == nil {
                     throw NativeRuntimeError(message: "The reviewed native package preparation is missing. Play is blocked until that integration is complete.")
                 }
                 if try !NativeRuntimeInstallation.current(gameRoot: root, resources: resources) { try self.prepareNativeInstallation(root: root, resources: resources) }
-                else { try NativeRuntimeLaunch.ensureEntitlements(gameRoot: root, inherited: ProcessInfo.processInfo.environment) }
+                else { try NativeRuntimeLaunch.ensureEntitlements(gameRoot: root, resources: resources, inherited: ProcessInfo.processInfo.environment) }
                 let plan = try NativeRuntimeLaunch.plan(gameRoot: root, resources: resources,
                     inherited: ProcessInfo.processInfo.environment, recordPerformance: recording)
                 try NativeRuntimeLaunch.launch(gameRoot: root, resources: resources, plan: plan,
@@ -1101,7 +1121,6 @@ final class Model: ObservableObject {
         do { try ModImportPlan.validate(urls) }
         catch { status = error.localizedDescription; return }
         guard gameFound else { status = "Game not found."; return }
-        gameVersion = readGameVersion()
         guard installed else { status = "Install NightCity Console first, then add mods."; return }
         guard nctoolPath() != nil else { status = "nctool helper missing from the app bundle."; return }
         let destination = gamePath
@@ -1377,13 +1396,8 @@ struct ContentView: View {
 
     private var changesDisabled: Bool { m.busy || m.gameIsRunning || resolvingDrop || m.importPreview != nil || m.nativeModPreview != nil }
 
-    var versionMismatch: Bool {
-        guard let v = m.gameVersion else { return false }
-        return m.gameFound && !Const.supportedGameVersions.contains(v)
-    }
-
-    // Steam installs always live under a "steamapps" path; anything else (e.g. GOG) is not supported yet.
-    var nonSteam: Bool { m.gameFound && !m.gamePath.contains("steamapps") }
+    // Native profiles verify storefront metadata, including moved Steam folders.
+    var nonSteam: Bool { m.gameFound && !m.nativeRuntime25 && !m.gamePath.contains("steamapps") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1429,11 +1443,6 @@ struct ContentView: View {
                 }
             }
 
-            if versionMismatch, let v = m.gameVersion {
-                Label("Detected game v\(v); NightCity Console targets v\(Const.supportedGameVersions.joined(separator: " / v")). It may not work.",
-                      systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundColor(.orange)
-            }
             if nonSteam {
                 Label("Only the Steam version is supported right now. GOG support is in progress.",
                       systemImage: "exclamationmark.triangle.fill")
@@ -1442,7 +1451,7 @@ struct ContentView: View {
 
             HStack(spacing: 12) {
                 Button(m.installed ? "Reinstall NightCity Console" : "Install") { m.install() }
-                    .disabled(!m.gameFound || changesDisabled)
+                    .disabled(!m.gameFound || m.gameCompatibilityError != nil || changesDisabled)
                 Button("Play  ▶") { m.play() }
                     .disabled(!m.installed || changesDisabled)
                     .keyboardShortcut(.defaultAction)
@@ -1489,7 +1498,8 @@ struct ContentView: View {
                 }
             }
             HStack {
-                Text(m.status).font(.callout).foregroundColor(.secondary)
+                Text(m.gameCompatibilityError ?? m.status).font(.callout)
+                    .foregroundColor(m.gameCompatibilityError == nil ? .secondary : .orange)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Link("Commands", destination: URL(string: Const.commandsURL)!)
@@ -1572,7 +1582,7 @@ struct ContentView: View {
                             Text(mod.label).font(.callout); Spacer()
                             Text("Native").font(.caption2).foregroundColor(.secondary)
                             Button { m.removeNativeMod(mod.id) } label: { Image(systemName: "trash") }
-                                .buttonStyle(.borderless).foregroundColor(.red).disabled(changesDisabled).help("Remove \(mod.label)")
+                                .buttonStyle(.borderless).foregroundColor(.red).disabled(m.gameCompatibilityError != nil || changesDisabled).help("Remove \(mod.label)")
                         }.padding(.horizontal, 6).padding(.vertical, 3)
                     }
                     ForEach(m.mods) { mod in
@@ -1583,7 +1593,7 @@ struct ContentView: View {
                             Spacer()
                             Button { m.removeMod(mod) } label: { Image(systemName: "trash") }
                                 .buttonStyle(.borderless).foregroundColor(.red)
-                                .disabled(changesDisabled)
+                                .disabled(m.gameCompatibilityError != nil || changesDisabled)
                                 .help("Remove \(mod.name)")
                         }
                         .padding(.horizontal, 6).padding(.vertical, 3)

@@ -33,26 +33,84 @@ struct NativeRuntimeManifest: Codable {
     let retiredFiles: [String: [String]]
     let requiresPreparedPackages: Bool
 
+    // Routes only. The signed app contains one build-specific payload.
+    static func isNativeVersion(_ version: String?) -> Bool {
+        version == "2.5.0" || version == "2.5.1"
+    }
+    static let steamBundleID = "com.cdprojektred.cyberpunk.steam"
+    private struct GameInfo: Decodable {
+        let CFBundleIdentifier: String
+        let CFBundleShortVersionString: String
+        let CFBundleVersion: String?
+    }
+    static let databasePath = "red4ext/bin/x64/cyberpunk2077_addresses.json"
+    private struct DatabaseIdentity: Decodable {
+        struct Entry: Decodable {
+            let hash: String
+            let offset: String
+            let verified: Bool
+
+            var validOffset: Bool {
+                let fields = offset.split(separator: ":", omittingEmptySubsequences: false)
+                guard fields.count == 2, ["1", "2", "3"].contains(fields[0]),
+                      fields[1].hasPrefix("0x"), fields[1].count <= 18,
+                      fields[1].dropFirst(2).allSatisfy(\.isHexDigit),
+                      let value = UInt64(fields[1].dropFirst(2), radix: 16) else { return false }
+                return value > 0
+            }
+        }
+        let version: String
+        let game_version: String
+        let uuid: UUID
+        let Addresses: [Entry]
+
+        // Unverified placeholders are normal in the SDK. A database made
+        // entirely of placeholders cannot support a native runtime.
+        func matches(_ manifest: NativeRuntimeManifest) -> Bool {
+            guard version == "1.1", game_version == manifest.gameVersion,
+                  uuid == UUID(uuidString: manifest.executable.uuid) else { return false }
+            var hashes = Set<UInt32>()
+            for row in Addresses {
+                guard let id = UInt32(row.hash), id > 0, String(id) == row.hash,
+                      hashes.insert(id).inserted, !row.verified || row.validOffset else { return false }
+            }
+            return Addresses.contains(where: \.verified)
+        }
+    }
+
     static let manifestRelative = "native20/manifest.json"
     static let runtimePath = "red4ext/plugins/NightCityRuntime/NightCityRuntime.dylib"
     static let frontendPath = "red4ext/NightCityFrontend.dylib"
     static let dataPath = "red4ext/nightcity-native20"
     static let cachePath = "r6/cache/native20/final.redscripts"
 
-    static func load(resources: URL) throws -> (NativeRuntimeManifest, String) {
+    static func load(resources: URL, forGame gameRoot: URL? = nil) throws -> (NativeRuntimeManifest, String) {
         let resourceRoot = resources.absoluteURL
         try NativeRuntimeFiles.validateRoot(resources, kind: "app resources")
         let url = try NativeRuntimeFiles.checked(resourceRoot, manifestRelative)
         guard let data = try NativeRuntimeFiles.read(url, maximum: 2 * 1024 * 1024) else {
-            throw NativeRuntimeError(message: "This app is missing its native 2.5 runtime manifest. Reinstall NightCity Console; the legacy backend will not be used on 2.5.")
+            throw NativeRuntimeError(message: "This copy of NightCity Console has no native Steam 2.5 profile. Install a release for your exact game version.")
         }
         let manifest = try JSONDecoder().decode(Self.self, from: data)
         try manifest.validate()
+        if let gameRoot { try manifest.verifyGame(root: gameRoot) }
+        if manifest.gameVersion == "2.5.1" {
+            // A re-labelled 2.5.0 database must fail before installation, even
+            // when its own file hash still matches the inventory.
+            let database = try NativeRuntimeFiles.checked(resourceRoot, "native20/payload/" + databasePath)
+            guard let entry = manifest.files.first(where: { $0.path == databasePath }),
+                  let bytes = try NativeRuntimeFiles.read(database, maximum: 16 * 1024 * 1024),
+                  NativeRuntimeFiles.hash(bytes) == entry.sha256,
+                  let identity = try? JSONDecoder().decode(DatabaseIdentity.self, from: bytes),
+                  identity.matches(manifest) else {
+                throw NativeRuntimeError(message: "The bundled address database does not match the Steam 2.5.1 profile.")
+            }
+        }
         return (manifest, NativeRuntimeFiles.hash(data))
     }
 
     func validate() throws {
-        try NativeRuntimeFiles.require(schema == 1 && backend == "native2.5" && gameVersion == "2.5.0", "Unsupported native runtime manifest.")
+        try NativeRuntimeFiles.require(schema == 1 && backend == "native2.5" && Self.isNativeVersion(gameVersion), "Unsupported native runtime manifest.")
         try NativeRuntimeFiles.require(executable.relativePath == "Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077" && UUID(uuidString: executable.uuid) != nil && NativeRuntimeFiles.digest(executable.textSHA256), "Invalid native game identity.")
         try NativeRuntimeFiles.require(!files.isEmpty && files.count <= 2048 && Set(files.map(\.path)).count == files.count, "Invalid native payload inventory.")
         for file in files {
@@ -90,11 +148,22 @@ struct NativeRuntimeManifest: Codable {
     func verifyGame(root: URL) throws {
         let gameRoot = root.absoluteURL
         try NativeRuntimeFiles.validateRoot(root, kind: "game")
+        let plist = try NativeRuntimeFiles.checked(gameRoot, "Cyberpunk2077.app/Contents/Info.plist")
+        guard let data = try NativeRuntimeFiles.read(plist, maximum: 1024 * 1024),
+              let info = try? PropertyListDecoder().decode(GameInfo.self, from: data) else {
+            throw NativeRuntimeError(message: "Cannot verify the selected game’s version and storefront. Select a complete macOS Steam installation.")
+        }
+        try NativeRuntimeFiles.require(info.CFBundleIdentifier == Self.steamBundleID,
+            "This native runtime requires the macOS Steam edition. Select the Steam game folder.")
+        try NativeRuntimeFiles.require(info.CFBundleShortVersionString == gameVersion,
+            "Detected Steam \(info.CFBundleShortVersionString). This app only includes a native profile for \(gameVersion). Install a NightCity Console release for \(info.CFBundleShortVersionString).")
+        try NativeRuntimeFiles.require(gameVersion != "2.5.1" || info.CFBundleVersion == "5832355",
+            "This Steam 2.5.1 build requires a different native profile. Check the installed game version.")
         let url = try NativeRuntimeFiles.checked(gameRoot, executable.relativePath)
         guard let bytes = try NativeRuntimeFiles.read(url, maximum: 1024 * 1024 * 1024) else { throw NativeRuntimeError(message: "Game executable is missing.") }
         let actual = try Self.imageIdentity(bytes)
         try NativeRuntimeFiles.require(actual.uuid.caseInsensitiveCompare(executable.uuid) == .orderedSame && actual.textSHA256 == executable.textSHA256,
-            "This native runtime does not match the selected game executable. Only the exact supported macOS Steam 2.5 build can launch; no legacy fallback was selected.")
+            "This native profile does not match the selected Steam \(gameVersion) executable. Check the game folder and NightCity Console release.")
     }
 
     static func imageIdentity(_ bytes: Data) throws -> (uuid: String, textSHA256: String) {

@@ -51,17 +51,30 @@ import Foundation
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-cache-upgrade-" + UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: parent) }
-        let vanilla = NativeScriptCacheUpgrade.vanillaSHA256, old = String(repeating: "1", count: 64)
-        try check(NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: nil, after: old), "Unchanged original must remain accepted")
-        try check(NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: vanilla), "Verified vanilla backup restoration must be accepted")
-        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: nil, after: vanilla), "A new vanilla-looking result without the preexisting backup must refuse")
-        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: old, after: vanilla), "An unknown backup must not authorize restoration")
-        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: String(repeating: "2", count: 64)), "A changed nonvanilla original must refuse")
-        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: nil), "A missing original must refuse")
+        let vanilla = try NativeScriptCacheUpgrade.vanillaSHA256(for: "2.5.0"), old = String(repeating: "1", count: 64)
+        try check(NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: nil, after: old, vanilla: vanilla), "Unchanged original must remain accepted")
+        try check(NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: vanilla, vanilla: vanilla), "Verified vanilla backup restoration must be accepted")
+        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: nil, after: vanilla, vanilla: vanilla), "A new vanilla-looking result without the preexisting backup must refuse")
+        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: old, after: vanilla, vanilla: vanilla), "An unknown backup must not authorize restoration")
+        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: String(repeating: "2", count: 64), vanilla: vanilla), "A changed nonvanilla original must refuse")
+        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: nil, vanilla: vanilla), "A missing original must refuse")
+        let patch = try NativeScriptCacheUpgrade.vanillaSHA256(for: "2.5.1")
+        try check(patch != vanilla, "Patch caches must be distinct")
+        try check(NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: patch, after: patch, vanilla: patch), "2.5.1 backup must be accepted for the matching profile")
+        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: vanilla, vanilla: patch), "2.5.0 backup must not restore on 2.5.1")
+        try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: patch, after: patch, vanilla: vanilla), "2.5.1 backup must not restore on 2.5.0")
+        try refuses("Unknown native script cache") { _ = try NativeScriptCacheUpgrade.vanillaSHA256(for: "2.5.2") }
         let success = "printf 'compiled fixture' > r6/cache/native20/final.redscripts\nprintf 'Output successfully saved\\n'"
         let unchanged = try fixture(parent, name: "unchanged", compiler: success)
         try NativeRuntimeLaunch.compile(gameRoot: unchanged.0, resources: unchanged.1, inherited: [:])
         try check(try NativeRuntimeFiles.read(unchanged.0.appendingPathComponent("r6/cache/final.redscripts")) == Data("original fixture".utf8), "Normal compilation changed its original")
+        let stale = try fixture(parent, name: "stale-backup", compiler: success)
+        try write(Data("foreign backup".utf8), stale.0.appendingPathComponent("r6/cache/final.redscripts.bk"))
+        try refuses("backup does not match") {
+            try NativeRuntimeLaunch.compile(gameRoot: stale.0, resources: stale.1, inherited: [:])
+        }
+        try check(NativeRuntimeFiles.read(stale.0.appendingPathComponent(NativeRuntimeManifest.cachePath)) == nil, "Compiler ran despite a mismatched backup")
+        try check(!FileManager.default.fileExists(atPath: stale.0.appendingPathComponent("r6/cache/native20").path), "Stale backup created staging outputs")
         let changed = try fixture(parent, name: "unexpected-change", compiler: "printf 'unexpected change' > r6/cache/final.redscripts\n" + success)
         try refuses("changed the original game script cache unexpectedly") {
             try NativeRuntimeLaunch.compile(gameRoot: changed.0, resources: changed.1, inherited: [:])
@@ -126,10 +139,11 @@ import Foundation
         print("\(checks) cache upgrade checks passed; temporary fixtures only, no game launched")
     }
     static func realCompiler(_ parent: URL, resources: URL, vanillaCache: URL) throws {
-        guard let vanilla = try NativeRuntimeFiles.read(vanillaCache), NativeRuntimeFiles.hash(vanilla) == NativeScriptCacheUpgrade.vanillaSHA256 else {
+        let (manifest, _) = try NativeRuntimeManifest.load(resources: resources)
+        let expectedHash = try NativeScriptCacheUpgrade.vanillaSHA256(for: manifest.gameVersion)
+        guard let vanilla = try NativeRuntimeFiles.read(vanillaCache), NativeRuntimeFiles.hash(vanilla) == expectedHash else {
             throw NativeRuntimeError(message: "The read-only cache input is not the verified Steam 2.5 vanilla cache")
         }
-        let (manifest, _) = try NativeRuntimeManifest.load(resources: resources)
         let game = parent.appendingPathComponent("real SCC upgrade with spaces")
         for name in ["scc", "libscc_lib.dylib"] {
             let relative = "engine/tools/" + name
@@ -147,13 +161,13 @@ import Foundation
         try check(legacy.contains("Output successfully saved"), "Real legacy compilation failed")
         let original = game.appendingPathComponent("r6/cache/final.redscripts")
         let backup = game.appendingPathComponent("r6/cache/final.redscripts.bk")
-        try check(try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash) != NativeScriptCacheUpgrade.vanillaSHA256, "Legacy fixture did not overwrite the original cache")
-        try check(try NativeRuntimeFiles.read(backup).map(NativeRuntimeFiles.hash) == NativeScriptCacheUpgrade.vanillaSHA256, "Legacy fixture did not retain its vanilla backup")
+        try check(try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash) != expectedHash, "Legacy fixture did not overwrite the original cache")
+        try check(try NativeRuntimeFiles.read(backup).map(NativeRuntimeFiles.hash) == expectedHash, "Legacy fixture did not retain its vanilla backup")
         try NativeRuntimeLaunch.compile(gameRoot: game, resources: resources, inherited: ProcessInfo.processInfo.environment)
-        try check(try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash) == NativeScriptCacheUpgrade.vanillaSHA256, "First native compile did not restore exact vanilla bytes")
+        try check(try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash) == expectedHash, "First native compile did not restore exact vanilla bytes")
         try check(try NativeRuntimeFiles.read(game.appendingPathComponent(NativeRuntimeManifest.cachePath)) != nil, "First native compile did not publish native output")
         try NativeRuntimeLaunch.compile(gameRoot: game, resources: resources, inherited: ProcessInfo.processInfo.environment)
-        try check(try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash) == NativeScriptCacheUpgrade.vanillaSHA256, "Second native compile changed the original")
+        try check(try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash) == expectedHash, "Second native compile changed the original")
 
         let sidecar = game.appendingPathComponent("r6/scripts/UpgradeFixture/._Fixture.reds")
         try write(appleDouble(), sidecar)

@@ -31,10 +31,12 @@ struct OptionalModsView: View {
                         if model.gameIsRunning {
                             Text("Quit Cyberpunk 2077 before installing mods.")
                                 .font(.callout).foregroundColor(.secondary)
+                        } else if let error = model.gameCompatibilityError {
+                            Text(error).font(.callout).foregroundColor(.orange)
                         } else if !model.installed {
                             Text("Install NightCity Console in your game folder first.")
                                 .font(.callout).foregroundColor(.secondary)
-                        } else if model.gameVersion != "2.5.0" {
+                        } else if !model.native25Active {
                             Text("These optional installers require Cyberpunk 2077 2.5.")
                                 .font(.callout).foregroundColor(.secondary)
                         }
@@ -59,7 +61,7 @@ struct OptionalModsView: View {
                             Link("Download Virtual Atelier ↗", destination: URL(string: "https://www.nexusmods.com/cyberpunk2077/mods/2987")!)
                             Spacer()
                             Button("Import VA…") { importAtelier() }
-                                .disabled(!model.installed || changesDisabled || model.gameVersion != "2.5.0")
+                                .disabled(!model.installed || changesDisabled || !model.native25Active)
                         }
                     }
                 }
@@ -113,7 +115,7 @@ struct OptionalModsView: View {
     }
 
     private func importAtelier() {
-        guard model.installed, !changesDisabled, model.gameVersion == "2.5.0" else { return }
+        guard model.installed, !changesDisabled, model.native25Active else { return }
         ModFilePicker.choose(message: "Select the Virtual Atelier ZIP or extracted mod folder", multiple: false) { urls in
             guard !model.busy, !model.gameIsRunning else { return }
             model.importVirtualAtelier(from: urls)

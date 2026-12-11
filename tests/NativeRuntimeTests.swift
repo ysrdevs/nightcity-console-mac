@@ -32,9 +32,11 @@ import Darwin
     struct Fixture {
         let root: URL, game: URL, resources: URL
         var manifest: NativeRuntimeManifest
-        init(_ parent: URL, _ name: String) throws {
+        init(_ parent: URL, _ name: String, version: String = "2.5.0", databaseVersion: String? = nil, databaseUUID: String? = nil, rows: [[String: Any]]? = nil) throws {
             root = parent.appendingPathComponent(name); game = root.appendingPathComponent("game"); resources = root.appendingPathComponent("resources")
-            let binary = NativeRuntimeTests.image(), identity = try NativeRuntimeManifest.imageIdentity(binary)
+            var binary = NativeRuntimeTests.image()
+            if version == "2.5.1" { binary[40] ^= 1; binary[257] ^= 1 }
+            let identity = try NativeRuntimeManifest.imageIdentity(binary)
             try NativeRuntimeFiles.write(binary, to: game.appendingPathComponent("Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077"))
             var files: [NativeRuntimeManifest.File] = []
             for path in ["red4ext/RED4ext.dylib", NativeRuntimeManifest.frontendPath, NativeRuntimeManifest.runtimePath,
@@ -43,12 +45,29 @@ import Darwin
                 try NativeRuntimeFiles.write(bytes, to: resources.appendingPathComponent("native20/payload/" + path))
                 files.append(.init(path: path, sha256: NativeRuntimeFiles.hash(bytes), mode: 0o755))
             }
-            manifest = NativeRuntimeManifest(schema: 1, backend: "native2.5", gameVersion: "2.5.0",
+            if version == "2.5.1" {
+                let path = NativeRuntimeManifest.databasePath
+                let database: [String: Any] = ["version": "1.1", "game_version": databaseVersion ?? version,
+                    "uuid": databaseUUID ?? identity.uuid, "Addresses": rows ?? [
+                        ["hash": "123", "offset": "1:0x10", "verified": true],
+                        ["hash": "456", "offset": "", "verified": false]]]
+                let bytes = try JSONSerialization.data(withJSONObject: database)
+                try NativeRuntimeFiles.write(bytes, to: resources.appendingPathComponent("native20/payload/" + path))
+                files.append(.init(path: path, sha256: NativeRuntimeFiles.hash(bytes), mode: 0o644))
+            }
+            manifest = NativeRuntimeManifest(schema: 1, backend: "native2.5", gameVersion: version,
                 executable: .init(relativePath: "Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077", uuid: identity.uuid, textSHA256: identity.textSHA256),
                 files: files, injectedDylibs: ["red4ext/RED4ext.dylib", NativeRuntimeManifest.frontendPath],
                 scriptRoots: ["red4ext/plugins/NightCityRuntime/scripts"],
                 environment: ["NCC_RUNTIME_PROFILE": "native20-release", "NIGHTCITY_RUNTIME_PROBE": "release20", "NCC_DISABLE_LEGACY_LUA": "1"], previousFiles: [:], retiredFiles: [:], requiresPreparedPackages: true)
+            try writeInfo(version)
             try save()
+        }
+        func writeInfo(_ version: String, bundleID: String = "com.cdprojektred.cyberpunk.steam", build: String? = nil) throws {
+            let plist = ["CFBundleIdentifier": bundleID, "CFBundleShortVersionString": version,
+                         "CFBundleVersion": build ?? (version == "2.5.1" ? "5832355" : "5814786")]
+            try NativeRuntimeFiles.write(PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0),
+                to: game.appendingPathComponent("Cyberpunk2077.app/Contents/Info.plist"))
         }
         func save() throws { try NativeRuntimeFiles.write(JSONEncoder().encode(manifest), to: resources.appendingPathComponent(NativeRuntimeManifest.manifestRelative)) }
         func install(_ didApply: ((Int) throws -> Void)? = nil) throws { try NativeRuntimeInstallation.install(gameRoot: game, resources: resources, gameClosed: { true }, didApply: didApply) }
@@ -65,10 +84,65 @@ import Darwin
             try save()
         }
     }
+    static func verifyProfiles(_ parent: URL) throws {
+        try check(NativeRuntimeManifest.isNativeVersion("2.5.0") && NativeRuntimeManifest.isNativeVersion("2.5.1"))
+        for version in [nil, "2.3.1", "2.5", "2.5.2", "2.5.10"] {
+            try check(!NativeRuntimeManifest.isNativeVersion(version))
+        }
+        let old = try Fixture(parent, "old-profile")
+        let patch = try Fixture(parent, "patch-profile", version: "2.5.1")
+        // A mismatched receipt must never authorize a newly updated game.
+        try old.install()
+        let receipt = try old.read(NativeRuntimeInstallation.receiptPath)
+        try old.writeInfo("2.5.1")
+        try refuses("Detected Steam 2.5.1") { try old.install() }
+        try refuses("Detected Steam 2.5.1") { _ = try old.current() }
+        try refuses("Detected Steam 2.5.1") { _ = try NativeRuntimeInstallation.matchingReceipt(gameRoot: old.game, resources: old.resources) }
+        try refuses("Detected Steam 2.5.1") { _ = try NativeRuntimeLaunch.plan(gameRoot: old.game, resources: old.resources, inherited: [:], recordPerformance: false) }
+        try refuses("Detected Steam 2.5.1") { try NativeRuntimeLaunch.ensureEntitlements(gameRoot: old.game, resources: old.resources, inherited: [:]) }
+        try check(old.read(NativeRuntimeInstallation.receiptPath) == receipt)
+        try refuses("does not match") { _ = try NativeRuntimeManifest.load(resources: patch.resources, forGame: old.game) }
+        try patch.writeInfo("2.5.0")
+        try refuses("Detected Steam 2.5.0") { try patch.install() }
+        try patch.writeInfo("2.5.1", bundleID: "com.cdprojektred.cyberpunk.gog")
+        try refuses("Steam edition") { try patch.install() }
+        try refuses("Steam edition") { try NativeRuntimeLaunch.ensureEntitlements(gameRoot: patch.game, resources: patch.resources, inherited: [:]) }
+        try patch.writeInfo("2.5.1", build: "5832356")
+        try refuses("different native profile") { try patch.install() }
+        try check(!FileManager.default.fileExists(atPath: patch.game.appendingPathComponent("red4ext").path))
+        try patch.writeInfo("2.5.1")
+        try patch.install()
+        try check(patch.current())
+        try check(NativeRuntimeInstallation.matchingReceipt(gameRoot: patch.game, resources: patch.resources))
+        let plan = try NativeRuntimeLaunch.plan(gameRoot: patch.game, resources: patch.resources, inherited: [:], recordPerformance: false)
+        try check(plan.environment["NIGHTCITY_RUNTIME_BACKEND"] == "native2.5" && plan.environment["NCC_DISABLE_LEGACY_LUA"] == "1")
+        try check(plan.environment["DYLD_INSERT_LIBRARIES"]?.contains("Frida") == false)
+        let wrongDB = try Fixture(parent, "old-db", version: "2.5.1", databaseVersion: "2.5.0")
+        let wrongUUID = try Fixture(parent, "wrong-db-uuid", version: "2.5.1", databaseUUID: old.manifest.executable.uuid)
+        let corrupt = try Fixture(parent, "damaged-db", version: "2.5.1")
+        try NativeRuntimeFiles.write(Data("{}".utf8), to: corrupt.resources.appendingPathComponent("native20/payload/" + NativeRuntimeManifest.databasePath))
+        let row: [String: Any] = ["hash": "123", "offset": "1:0x10", "verified": true]
+        let placeholder: [String: Any] = ["hash": "456", "offset": "", "verified": false]
+        let zero: [String: Any] = ["hash": "123", "offset": "1:0x0", "verified": true]
+        let invalidDatabases = try [[], [[:]], [row, row], [zero], [placeholder]].enumerated().map { index, rows in
+            try Fixture(parent, "invalid-rows-\(index)", version: "2.5.1", rows: rows)
+        }
+        for invalid in [wrongDB, wrongUUID, corrupt] + invalidDatabases {
+            try refuses("address database") { try invalid.install() }
+            try check(!FileManager.default.fileExists(atPath: invalid.game.appendingPathComponent("red4ext").path))
+        }
+        let missing = try Fixture(parent, "missing-profile", version: "2.5.1")
+        try FileManager.default.removeItem(at: missing.resources.appendingPathComponent(NativeRuntimeManifest.manifestRelative))
+        try refuses("no native Steam") { try missing.install() }
+        try check(!FileManager.default.fileExists(atPath: missing.game.appendingPathComponent("red4ext").path))
+        let future = try Fixture(parent, "future", version: "2.5.2")
+        try refuses("Unsupported native runtime") { try future.install() }
+    }
     static func main() throws {
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-native-runtime-tests-" + UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: parent) }
+        try verifyProfiles(parent)
         var f = try Fixture(parent, "fresh")
         try f.write("red4ext/cybermodman_names.json", "user weapon definitions")
         try f.write("r6/scripts/Untouched/mod.reds", "user mod")

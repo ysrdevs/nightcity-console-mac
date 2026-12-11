@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+import re
 import runpy
 import shutil
 import stat
@@ -63,6 +64,43 @@ def inventory(root):
     return result
 
 
+def verify_251_profile(root, manifest):
+    # Reject a relabelled release before staging or updating signed hashes.
+    executable = manifest.get('executable')
+    if not isinstance(executable, dict) or executable.get('relativePath') != 'Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077' or (
+            str(executable.get('uuid')).upper(), executable.get('textSHA256')) != (
+                '2646BB61-7EAA-38DA-953B-95DEBEFAD5C4',
+                'b5364177b1bce5b7e1eca703230b92bd494c250fe4d79f06743b1f0d9176b73f'):
+        raise ValueError('Unsupported Steam 2.5.1 executable identity')
+    name = 'red4ext/bin/x64/cyberpunk2077_addresses.json'
+    if not any(entry['path'] == name for entry in manifest['files']):
+        raise ValueError('Missing Steam 2.5.1 address database')
+    path = root / 'payload' / name
+    if path.stat().st_size > 16 * 1024 * 1024:
+        raise ValueError('Oversized Steam 2.5.1 address database')
+    database = json.loads(path.read_bytes())
+    if (not isinstance(database, dict) or database.get('version') != '1.1'
+            or database.get('game_version') != manifest['gameVersion']
+            or str(database.get('uuid')).upper() != executable['uuid'].upper()
+            or not isinstance(database.get('Addresses'), list)):
+        raise ValueError('Incompatible Steam 2.5.1 address database')
+    hashes = set()
+    verified = False
+    for row in database['Addresses']:
+        if (not isinstance(row, dict) or not isinstance(row.get('verified'), bool)
+                or not isinstance(row.get('offset'), str) or not isinstance(row.get('hash'), str)
+                or not re.fullmatch(r'[1-9][0-9]{0,9}', row['hash']) or int(row['hash']) > 0xffffffff
+                or row['hash'] in hashes):
+            raise ValueError('Invalid Steam 2.5.1 address database entry')
+        hashes.add(row['hash'])
+        if row['verified']:
+            if not re.fullmatch(r'[123]:0x[0-9A-Fa-f]{1,16}', row['offset']) or not int(row['offset'][4:], 16):
+                raise ValueError('Invalid verified Steam 2.5.1 address database offset')
+            verified = True
+    if not verified:
+        raise ValueError('No verified Steam 2.5.1 address database entries')
+
+
 def verify(root, signing=False):
     files = inventory(root)
     manifest_path = root / 'manifest.json'
@@ -72,7 +110,7 @@ def verify(root, signing=False):
     # Signing changes whole-file identities. Every release must retain the exact
     # published upgrade history, including the compiler outside red4ext/.
     UPGRADES['check_history'](manifest, UPGRADES['load_registry']())
-    if manifest.get('schema') != 1 or manifest.get('backend') != 'native2.5' or manifest.get('gameVersion') != '2.5.0':
+    if manifest.get('schema') != 1 or manifest.get('backend') != 'native2.5' or manifest.get('gameVersion') not in ('2.5.0', '2.5.1'):
         raise ValueError('Unsupported native release payload')
     if manifest.get('environment') != {'NCC_RUNTIME_PROFILE': 'native20-release',
             'NIGHTCITY_RUNTIME_PROBE': 'release20', 'NCC_DISABLE_LEGACY_LUA': '1'}:
@@ -125,6 +163,8 @@ def verify(root, signing=False):
                 'engine/tools/scc', 'engine/tools/libscc_lib.dylib'}
     if not required.issubset({x['path'] for x in entries}):
         raise ValueError('Native runtime core is incomplete')
+    if manifest['gameVersion'] == '2.5.1':
+        verify_251_profile(root, manifest)
     if signing:
         if 'mod-import.json' in bundled:
             config_path = root / 'mod-import.json'

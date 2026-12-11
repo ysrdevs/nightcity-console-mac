@@ -12,12 +12,12 @@ enum NativeRuntimeInstallation {
 
     // UI status only. Play always performs full image and payload validation.
     static func matchingReceipt(gameRoot: URL, resources: URL) throws -> Bool {
-        let (_, digest) = try NativeRuntimeManifest.load(resources: resources)
+        let (_, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
         return try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, pendingPath), maximum: 2 * 1024 * 1024) == nil && receipt(gameRoot)?.manifestSHA256 == digest
     }
 
     static func current(gameRoot: URL, resources: URL) throws -> Bool {
-        let (manifest, digest) = try NativeRuntimeManifest.load(resources: resources)
+        let (manifest, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
         if try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, pendingPath), maximum: 2 * 1024 * 1024) != nil { return false }
         guard let receipt = try receipt(gameRoot), receipt.manifestSHA256 == digest && receipt.files == Dictionary(uniqueKeysWithValues: manifest.files.map { ($0.path, $0.sha256) }) else { return false }
         for file in manifest.files {
@@ -27,8 +27,7 @@ enum NativeRuntimeInstallation {
     }
 
     static func install(gameRoot: URL, resources: URL, gameClosed: () -> Bool, didApply: ((Int) throws -> Void)? = nil) throws {
-        let (manifest, digest) = try NativeRuntimeManifest.load(resources: resources)
-        try manifest.verifyGame(root: gameRoot)
+        let (manifest, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
         try locked(root: gameRoot) {
             try NativeRuntimeFiles.require(gameClosed(), "Quit Cyberpunk before changing the native runtime.")
             // A prior interrupted install is restored only while every changed

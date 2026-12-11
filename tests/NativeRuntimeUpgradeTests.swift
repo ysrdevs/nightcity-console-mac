@@ -41,12 +41,16 @@ import Darwin
         try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fm.copyItem(at: source, to: destination)
     }
-    static func gameImage() -> Data {
+    static func gameImage(_ candidate: NativeRuntimeManifest) -> Data {
         var bytes = Data(repeating: 0, count: 288)
         func word(_ offset: Int, _ value: UInt32) { var v = value.littleEndian; withUnsafeBytes(of: &v) { bytes.replaceSubrange(offset..<offset+4, with: $0) } }
         func wide(_ offset: Int, _ value: UInt64) { var v = value.littleEndian; withUnsafeBytes(of: &v) { bytes.replaceSubrange(offset..<offset+8, with: $0) } }
         word(0, 0xfeedfacf); word(4, 0x0100000c); word(16, 2); word(20, 176)
-        word(32, 0x1b); word(36, 24); bytes.replaceSubrange(40..<56, with: Array(UInt8(1)...UInt8(16)))
+        word(32, 0x1b); word(36, 24)
+        // Retain the UUID paired with the signed database. Only the synthetic
+        // Mach-O's text digest replaces the production identity in this test.
+        var uuid = UUID(uuidString: candidate.executable.uuid)!.uuid
+        withUnsafeBytes(of: &uuid) { bytes.replaceSubrange(40..<56, with: $0) }
         word(56, 0x19); word(60, 152); word(120, 1)
         bytes.replaceSubrange(128..<134, with: Data("__text".utf8)); bytes.replaceSubrange(144..<150, with: Data("__TEXT".utf8))
         wide(168, 32); word(176, 256)
@@ -54,7 +58,7 @@ import Darwin
         return bytes
     }
     static func stagedManifest(_ original: NativeRuntimeManifest, omitCompilerHistory: Bool) throws -> NativeRuntimeManifest {
-        let identity = try NativeRuntimeManifest.imageIdentity(gameImage())
+        let identity = try NativeRuntimeManifest.imageIdentity(gameImage(original))
         var previous = original.previousFiles
         if omitCompilerHistory { for path in compilerPaths { previous.removeValue(forKey: path) } }
         return .init(schema: original.schema, backend: original.backend, gameVersion: original.gameVersion,
@@ -65,12 +69,16 @@ import Darwin
     }
     struct Fixture {
         let game: URL
-        init(parent: URL, name: String, legacy: URL, inventory: LegacyInventory) throws {
+        init(parent: URL, name: String, legacy: URL, inventory: LegacyInventory, candidate: NativeRuntimeManifest) throws {
             game = parent.appendingPathComponent(name)
             for file in inventory.files {
                 try copy(try NativeRuntimeFiles.checked(legacy, file.path), try NativeRuntimeFiles.checked(game, file.path))
             }
-            try NativeRuntimeFiles.write(gameImage(), to: game.appendingPathComponent("Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077"))
+            let plist = ["CFBundleIdentifier": "com.cdprojektred.cyberpunk.steam", "CFBundleShortVersionString": candidate.gameVersion,
+                         "CFBundleVersion": candidate.gameVersion == "2.5.1" ? "5832355" : "5814786"]
+            try NativeRuntimeFiles.write(PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0),
+                to: game.appendingPathComponent("Cyberpunk2077.app/Contents/Info.plist"))
+            try NativeRuntimeFiles.write(gameImage(candidate), to: game.appendingPathComponent("Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077"))
             for (path, bytes) in userFiles { try NativeRuntimeFiles.write(bytes, to: game.appendingPathComponent(path)) }
         }
         func verifyUsers() throws {
@@ -161,7 +169,7 @@ import Darwin
         // Reproduce the released 2.0 omission. This must refuse at preflight,
         // without a receipt or even one runtime-file apply callback.
         try writeManifest(stagedManifest(candidate, omitCompilerHistory: true))
-        let refused = try Fixture(parent: parent, name: "missing-compiler-history", legacy: legacy, inventory: inventory)
+        let refused = try Fixture(parent: parent, name: "missing-compiler-history", legacy: legacy, inventory: inventory, candidate: candidate)
         var refusedApplies = 0
         try refuses("engine/tools/libscc_lib.dylib") {
             try NativeRuntimeInstallation.install(gameRoot: refused.game, resources: resources, gameClosed: { true }, didApply: { _ in refusedApplies += 1 })
@@ -174,7 +182,7 @@ import Darwin
         // An old manifest that omits compilers fails here, rather than being
         // silently repaired by the fixture.
         try writeManifest(staged)
-        let completed = try Fixture(parent: parent, name: "published-upgrade", legacy: legacy, inventory: inventory)
+        let completed = try Fixture(parent: parent, name: "published-upgrade", legacy: legacy, inventory: inventory, candidate: candidate)
         var committedJournal: NativeRuntimeInstallation.Journal?
         var completedApplies = 0
         try NativeRuntimeInstallation.install(gameRoot: completed.game, resources: resources, gameClosed: { true }, didApply: { index in
@@ -193,7 +201,7 @@ import Darwin
 
         // Match the reported player workaround: both compiler files were
         // deleted, while the rest of the published legacy runtime remained.
-        let missingCompilers = try Fixture(parent: parent, name: "deleted-compilers", legacy: legacy, inventory: inventory)
+        let missingCompilers = try Fixture(parent: parent, name: "deleted-compilers", legacy: legacy, inventory: inventory, candidate: candidate)
         for path in compilerPaths {
             try fm.removeItem(at: NativeRuntimeFiles.checked(missingCompilers.game, path))
             try check(read(missingCompilers.game, path) == nil, "Compiler-deletion fixture is not missing \(path)")
@@ -212,7 +220,7 @@ import Darwin
 
         // Interrupt after the final receipt write. Recovery must undo every
         // replacement, deletion and new file, including the receipt itself.
-        let interrupted = try Fixture(parent: parent, name: "interrupted-upgrade", legacy: legacy, inventory: inventory)
+        let interrupted = try Fixture(parent: parent, name: "interrupted-upgrade", legacy: legacy, inventory: inventory, candidate: candidate)
         var interruptedJournal: NativeRuntimeInstallation.Journal?
         var interruptedApplies = 0
         try refuses("injected final-write interruption") {

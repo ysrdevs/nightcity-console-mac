@@ -52,6 +52,45 @@ class PayloadTests(unittest.TestCase):
     def write_manifest(self):
         (self.root / 'manifest.json').write_text(json.dumps(self.manifest))
 
+    def test_251_requires_matching_executable_and_database(self):
+        self.manifest['gameVersion'] = '2.5.1'
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, 'executable identity'):
+            P.verify(self.root)
+        uuid = '2646BB61-7EAA-38DA-953B-95DEBEFAD5C4'
+        executable = {'uuid': uuid, 'relativePath': 'Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077',
+                      'textSHA256': 'b5364177b1bce5b7e1eca703230b92bd494c250fe4d79f06743b1f0d9176b73f'}
+        self.manifest['executable'] = executable
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, 'Missing Steam 2.5.1 address database'):
+            P.verify(self.root)
+        name = 'red4ext/bin/x64/cyberpunk2077_addresses.json'
+        path = self.root / 'payload' / name
+        path.parent.mkdir(parents=True)
+        entry = {'path': name, 'mode': 0o644}
+        self.manifest['files'].append(entry)
+        self.manifest['previousFiles'][name] = self.manifest['retiredFiles'].pop(name)
+        row = {'hash': '123', 'offset': '1:0x10', 'verified': True}
+        placeholder = {'hash': '456', 'offset': '', 'verified': False}
+        database = {'version': '1.1', 'game_version': '2.5.1', 'uuid': uuid, 'Addresses': [row, placeholder]}
+        for changes in [{'game_version': '2.5.0'}, {'uuid': '7D7382D0-EADD-36F0-BA1C-CEBEC1D5BEBC'},
+                        {'version': '1.2'}, {'Addresses': []}, {'Addresses': [{}]}, {'Addresses': [placeholder]},
+                        {'Addresses': [row, row]}, {'Addresses': [{**row, 'offset': '1:0x0'}]}, {}]:
+            path.write_text(json.dumps({**database, **changes}))
+            entry['sha256'] = P.digest(path)
+            self.write_manifest()
+            if changes:
+                with self.assertRaisesRegex(ValueError, 'Steam 2.5.1 address database'):
+                    P.verify(self.root)
+        P.verify(self.root)
+        path.write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'Changed native payload'):
+            P.verify(self.root, signing=True)
+        self.manifest['gameVersion'] = '2.5.2'
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, 'Unsupported native release payload'):
+            P.verify(self.root)
+
     def test_complete_payload_and_fresh_stage(self):
         P.verify(self.root)
         P.verify_tools(self.root)
