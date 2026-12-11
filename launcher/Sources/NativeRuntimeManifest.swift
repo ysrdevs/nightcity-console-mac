@@ -160,13 +160,49 @@ struct NativeRuntimeManifest: Codable {
         try NativeRuntimeFiles.require(gameVersion != "2.5.1" || info.CFBundleVersion == "5832355",
             "This Steam 2.5.1 build requires a different native profile. Check the installed game version.")
         let url = try NativeRuntimeFiles.checked(gameRoot, executable.relativePath)
-        guard let bytes = try NativeRuntimeFiles.read(url, maximum: 1024 * 1024 * 1024) else { throw NativeRuntimeError(message: "Game executable is missing.") }
-        let actual = try Self.imageIdentity(bytes)
+        let actual = try Self.imageIdentity(at: url)
         try NativeRuntimeFiles.require(actual.uuid.caseInsensitiveCompare(executable.uuid) == .orderedSame && actual.textSHA256 == executable.textSHA256,
             "This native profile does not match the selected Steam \(gameVersion) executable. Check the game folder and NightCity Console release.")
     }
 
     static func imageIdentity(_ bytes: Data) throws -> (uuid: String, textSHA256: String) {
+        let layout = try imageLayout(bytes, fileSize: bytes.count)
+        return (layout.uuid, NativeRuntimeFiles.hash(bytes[layout.text]))
+    }
+
+    // Keep one checked file descriptor open across the header and text reads.
+    // Never reuse an identity from a previous click, even for the same path.
+    static func imageIdentity(at url: URL) throws -> (uuid: String, textSHA256: String) {
+        let result = try NativeRuntimeFiles.withFile(url, maximum: 1024 * 1024 * 1024) { fd, size in
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+            guard var header = try handle.read(upToCount: 32), header.count == 32 else {
+                throw NativeRuntimeError(message: "Truncated Mach-O image.")
+            }
+            let commands = header.withUnsafeBytes { Int(UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: 20, as: UInt32.self))) }
+            guard commands > 0, commands <= min(size - 32, 1024 * 1024),
+                  let bytes = try handle.read(upToCount: commands), bytes.count == commands else {
+                throw NativeRuntimeError(message: "Invalid Mach-O load commands.")
+            }
+            header.append(bytes)
+            let layout = try imageLayout(header, fileSize: size)
+            try handle.seek(toOffset: UInt64(layout.text.lowerBound))
+            var hash = SHA256(), remaining = layout.text.count
+            while remaining > 0 {
+                try autoreleasepool {
+                    guard let chunk = try handle.read(upToCount: min(remaining, 1024 * 1024)), !chunk.isEmpty else {
+                        throw NativeRuntimeError(message: "Truncated Mach-O code section.")
+                    }
+                    hash.update(data: chunk)
+                    remaining -= chunk.count
+                }
+            }
+            return (layout.uuid, hash.finalize().map { String(format: "%02x", $0) }.joined())
+        }
+        guard let result else { throw NativeRuntimeError(message: "Game executable is missing.") }
+        return result
+    }
+
+    private static func imageLayout(_ bytes: Data, fileSize: Int) throws -> (uuid: String, text: Range<Int>) {
         func word(_ offset: Int) throws -> UInt32 {
             try NativeRuntimeFiles.require(offset >= 0 && offset <= bytes.count - 4, "Truncated Mach-O image.")
             return bytes.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self)) }
@@ -179,7 +215,7 @@ struct NativeRuntimeManifest: Codable {
         try NativeRuntimeFiles.require(bytes.count >= 32 && word(0) == 0xfeedfacf && word(4) == 0x0100000c, "Expected a native arm64 Mach-O game executable.")
         let count = Int(try word(16)), size = Int(try word(20))
         try NativeRuntimeFiles.require(count <= 4096 && size <= bytes.count - 32, "Invalid Mach-O load commands.")
-        var offset = 32, uuid: String?, text: String?
+        var offset = 32, uuid: String?, text: Range<Int>?
         for _ in 0..<count {
             let command = try word(offset), length = Int(try word(offset + 4))
             try NativeRuntimeFiles.require(length >= 8 && length <= 32 + size - offset, "Invalid Mach-O command size.")
@@ -196,8 +232,8 @@ struct NativeRuntimeManifest: Codable {
                     let section = offset + 72 + index * 80
                     if name(section) == "__text" && name(section + 16) == "__TEXT" {
                         let start = UInt64(try word(section + 48)), length = try wide(section + 40)
-                        try NativeRuntimeFiles.require(text == nil && length > 0 && start <= UInt64(bytes.count) && length <= UInt64(bytes.count) - start, "Invalid Mach-O code section.")
-                        text = NativeRuntimeFiles.hash(bytes.subdata(in: Int(start)..<Int(start + length)))
+                        try NativeRuntimeFiles.require(text == nil && length > 0 && start <= UInt64(fileSize) && length <= UInt64(fileSize) - start, "Invalid Mach-O code section.")
+                        text = Int(start)..<Int(start + length)
                     }
                 }
             }
@@ -242,23 +278,36 @@ enum NativeRuntimeFiles {
         return url
     }
     static func read(_ url: URL, maximum: Int = 512 * 1024 * 1024) throws -> Data? {
+        try withFile(url, maximum: maximum) { fd, size in
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+            var data = Data()
+            while data.count <= maximum {
+                let part = try handle.read(upToCount: min(1024 * 1024, maximum + 1 - data.count)) ?? Data()
+                if part.isEmpty { break }
+                data.append(part)
+            }
+            try require(data.count <= maximum, "Runtime file grew beyond its read limit.")
+            try require(data.count == size, "Runtime file changed while reading: \(url.lastPathComponent)")
+            return data
+        }
+    }
+
+    static func withFile<T>(_ url: URL, maximum: Int, read: (Int32, Int) throws -> T) throws -> T? {
         let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         if fd < 0 && errno == ENOENT { return nil }
         try require(fd >= 0, "Cannot read \(url.lastPathComponent).")
         defer { close(fd) }
         var before = stat()
         try require(fstat(fd, &before) == 0 && before.st_mode & S_IFMT == S_IFREG && before.st_nlink == 1 && before.st_size >= 0 && before.st_size <= maximum, "Invalid or oversized runtime file: \(url.lastPathComponent)")
-        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
-        var data = Data()
-        while data.count <= maximum {
-            let part = try handle.read(upToCount: min(1024 * 1024, maximum + 1 - data.count)) ?? Data()
-            if part.isEmpty { break }
-            data.append(part)
-        }
-        try require(data.count <= maximum, "Runtime file grew beyond its read limit.")
+        let result = try read(fd, Int(before.st_size))
         var after = stat(), named = stat()
-        try require(fstat(fd, &after) == 0 && lstat(url.path, &named) == 0 && before.st_dev == named.st_dev && before.st_ino == named.st_ino && before.st_size == after.st_size && after.st_size == data.count && before.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec && before.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec, "Runtime file changed while reading: \(url.lastPathComponent)")
-        return data
+        try require(fstat(fd, &after) == 0 && lstat(url.path, &named) == 0 &&
+            before.st_dev == named.st_dev && before.st_ino == named.st_ino &&
+            before.st_size == after.st_size && after.st_nlink == 1 &&
+            before.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec && before.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec &&
+            before.st_ctimespec.tv_sec == after.st_ctimespec.tv_sec && before.st_ctimespec.tv_nsec == after.st_ctimespec.tv_nsec,
+            "Runtime file changed while reading: \(url.lastPathComponent)")
+        return result
     }
     static func write(_ bytes: Data, to url: URL, mode: Int = 0o600) throws {
         let parent = url.deletingLastPathComponent()

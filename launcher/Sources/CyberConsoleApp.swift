@@ -897,12 +897,12 @@ final class Model: ObservableObject {
         busy = true; status = "Checking native runtime and compiling scripts…"; busyDetail = status
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                let (manifest, _) = try NativeRuntimeManifest.load(resources: resources, forGame: root)
+                let (manifest, current) = try NativeRuntimeInstallation.inspect(gameRoot: root, resources: resources)
                 _ = try NativeRuntimeLaunch.cleanEnvironment(ProcessInfo.processInfo.environment)
                 if manifest.requiresPreparedPackages && NativeRuntimePackagePreparation.withLaunch == nil {
                     throw NativeRuntimeError(message: "The reviewed native package preparation is missing. Play is blocked until that integration is complete.")
                 }
-                if try !NativeRuntimeInstallation.current(gameRoot: root, resources: resources) { try self.prepareNativeInstallation(root: root, resources: resources) }
+                if !current { try self.prepareNativeInstallation(root: root, resources: resources) }
                 else { try NativeRuntimeLaunch.ensureEntitlements(gameRoot: root, resources: resources, inherited: ProcessInfo.processInfo.environment) }
                 let plan = try NativeRuntimeLaunch.plan(gameRoot: root, resources: resources,
                     inherited: ProcessInfo.processInfo.environment, recordPerformance: recording)

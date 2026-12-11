@@ -84,6 +84,31 @@ import Darwin
             try save()
         }
     }
+    static func verifyImageReads(_ parent: URL) throws {
+        let file = parent.appendingPathComponent("synthetic-image")
+        // Cross a chunk boundary and leave unrelated data beyond the text section.
+        var bytes = image()
+        let text = 256..<(256 + 1024 * 1024 + 13)
+        bytes.append(Data(repeating: 0xab, count: text.upperBound - bytes.count))
+        bytes.append(Data(repeating: 0xcd, count: 512))
+        withUnsafeBytes(of: UInt64(text.count).littleEndian) { bytes.replaceSubrange(168..<176, with: $0) }
+        try NativeRuntimeFiles.write(bytes, to: file)
+        let expected = try NativeRuntimeManifest.imageIdentity(bytes)
+        let actual = try NativeRuntimeManifest.imageIdentity(at: file)
+        try check(actual.uuid == expected.uuid && actual.textSHA256 == expected.textSHA256)
+        try check(actual.textSHA256 == NativeRuntimeFiles.hash(bytes[text]))
+
+        for count in [24, 150, text.upperBound - 1] {
+            try NativeRuntimeFiles.write(bytes.prefix(count), to: file)
+            try refuses("Mach-O") { _ = try NativeRuntimeManifest.imageIdentity(at: file) }
+        }
+        try refuses("changed while reading") {
+            _ = try NativeRuntimeFiles.withFile(file, maximum: bytes.count) { _, _ in
+                try NativeRuntimeFiles.write(bytes, to: file)
+            }
+        }
+    }
+
     static func verifyProfiles(_ parent: URL) throws {
         try check(NativeRuntimeManifest.isNativeVersion("2.5.0") && NativeRuntimeManifest.isNativeVersion("2.5.1"))
         for version in [nil, "2.3.1", "2.5", "2.5.2", "2.5.10"] {
@@ -117,6 +142,12 @@ import Darwin
         let plan = try NativeRuntimeLaunch.plan(gameRoot: patch.game, resources: patch.resources, inherited: [:], recordPerformance: false)
         try check(plan.environment["NIGHTCITY_RUNTIME_BACKEND"] == "native2.5" && plan.environment["NCC_DISABLE_LEGACY_LUA"] == "1")
         try check(plan.environment["DYLD_INSERT_LIBRARIES"]?.contains("Frida") == false)
+        let executable = patch.game.appendingPathComponent(patch.manifest.executable.relativePath)
+        var changed = try NativeRuntimeFiles.read(executable)!
+        changed[280] ^= 1
+        try NativeRuntimeFiles.write(changed, to: executable)
+        try refuses("does not match") { _ = try NativeRuntimeInstallation.matchingReceipt(gameRoot: patch.game, resources: patch.resources) }
+        try refuses("does not match") { _ = try NativeRuntimeLaunch.plan(gameRoot: patch.game, resources: patch.resources, inherited: [:], recordPerformance: false) }
         let wrongDB = try Fixture(parent, "old-db", version: "2.5.1", databaseVersion: "2.5.0")
         let wrongUUID = try Fixture(parent, "wrong-db-uuid", version: "2.5.1", databaseUUID: old.manifest.executable.uuid)
         let corrupt = try Fixture(parent, "damaged-db", version: "2.5.1")
@@ -142,6 +173,7 @@ import Darwin
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-native-runtime-tests-" + UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: parent) }
+        try verifyImageReads(parent)
         try verifyProfiles(parent)
         var f = try Fixture(parent, "fresh")
         try f.write("red4ext/cybermodman_names.json", "user weapon definitions")

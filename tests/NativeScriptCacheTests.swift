@@ -60,6 +60,22 @@ import Foundation
         try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: nil, vanilla: vanilla), "A missing original must refuse")
         let patch = try NativeScriptCacheUpgrade.vanillaSHA256(for: "2.5.1")
         try check(patch != vanilla, "Patch caches must be distinct")
+        for (version, matching, foreign) in [("2.5.0", vanilla, patch), ("2.5.1", patch, vanilla)] {
+            func validate(_ before: String, _ backup: String?) throws -> String {
+                try NativeScriptCacheUpgrade.validateInputs(before: before, legacyBackupBefore: backup, gameVersion: version)
+            }
+            try refuses("cache does not match Steam \(version)") { _ = try validate(foreign, nil) }
+            try refuses("backup does not match Steam \(version)") { _ = try validate(matching, foreign) }
+            try check(validate(matching, nil) == matching, "Matching stock cache must work without a backup")
+            try check(validate(old, nil) == matching, "Custom originals must remain permitted")
+            try check(validate(foreign, matching) == matching, "Verified backup recovery must remain possible")
+            for backup in [nil, matching] {
+                try check(!NativeScriptCacheUpgrade.allowsOriginal(before: foreign, legacyBackupBefore: backup, after: foreign, vanilla: matching),
+                    "Foreign stock cache must never survive compilation")
+            }
+            try check(NativeScriptCacheUpgrade.allowsOriginal(before: foreign, legacyBackupBefore: matching, after: matching, vanilla: matching),
+                "Verified recovery must restore the matching stock cache")
+        }
         try check(NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: patch, after: patch, vanilla: patch), "2.5.1 backup must be accepted for the matching profile")
         try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: vanilla, vanilla: patch), "2.5.0 backup must not restore on 2.5.1")
         try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: patch, after: patch, vanilla: vanilla), "2.5.1 backup must not restore on 2.5.0")

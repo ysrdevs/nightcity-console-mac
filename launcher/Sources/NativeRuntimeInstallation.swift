@@ -17,13 +17,17 @@ enum NativeRuntimeInstallation {
     }
 
     static func current(gameRoot: URL, resources: URL) throws -> Bool {
+        try inspect(gameRoot: gameRoot, resources: resources).current
+    }
+
+    static func inspect(gameRoot: URL, resources: URL) throws -> (manifest: NativeRuntimeManifest, current: Bool) {
         let (manifest, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
-        if try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, pendingPath), maximum: 2 * 1024 * 1024) != nil { return false }
-        guard let receipt = try receipt(gameRoot), receipt.manifestSHA256 == digest && receipt.files == Dictionary(uniqueKeysWithValues: manifest.files.map { ($0.path, $0.sha256) }) else { return false }
+        if try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, pendingPath), maximum: 2 * 1024 * 1024) != nil { return (manifest, false) }
+        guard let receipt = try receipt(gameRoot), receipt.manifestSHA256 == digest && receipt.files == Dictionary(uniqueKeysWithValues: manifest.files.map { ($0.path, $0.sha256) }) else { return (manifest, false) }
         for file in manifest.files {
-            guard let bytes = try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, file.path)), NativeRuntimeFiles.hash(bytes) == file.sha256 else { return false }
+            guard let bytes = try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, file.path)), NativeRuntimeFiles.hash(bytes) == file.sha256 else { return (manifest, false) }
         }
-        return true
+        return (manifest, true)
     }
 
     static func install(gameRoot: URL, resources: URL, gameClosed: () -> Bool, didApply: ((Int) throws -> Void)? = nil) throws {

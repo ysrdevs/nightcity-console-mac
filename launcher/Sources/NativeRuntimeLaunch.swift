@@ -11,16 +11,30 @@ enum NativeScriptCacheUpgrade {
     // Verified original script cache for the exact macOS Steam 2.5 game image
     // accepted by the native manifest. Older SCC installs can leave a compiled
     // final.redscripts beside this backup; selecting a separate output restores it.
+    private static let stockHashes = [
+        "2.5.0": "7a5a798fe88c5e4afd64b91e265deccd091c2c5c94241003a11abbd70fb6785c",
+        "2.5.1": "09c2dc05cc6bde0e29393d5b1cb1e22e7484a20727ab58125797f4cc735701eb"
+    ]
     static func vanillaSHA256(for gameVersion: String) throws -> String {
-        switch gameVersion {
-        case "2.5.0": return "7a5a798fe88c5e4afd64b91e265deccd091c2c5c94241003a11abbd70fb6785c"
-        case "2.5.1": return "09c2dc05cc6bde0e29393d5b1cb1e22e7484a20727ab58125797f4cc735701eb"
-        default: throw NativeRuntimeError(message: "Unknown native script cache version.")
+        guard let hash = stockHashes[gameVersion] else {
+            throw NativeRuntimeError(message: "Unknown native script cache version.")
         }
+        return hash
+    }
+
+    static func validateInputs(before: String, legacyBackupBefore: String?, gameVersion: String) throws -> String {
+        let vanilla = try vanillaSHA256(for: gameVersion)
+        // SCC may restore a verified backup. Without one, reject a known stock
+        // cache from another version while preserving custom originals.
+        try NativeRuntimeFiles.require(legacyBackupBefore == nil || legacyBackupBefore == vanilla,
+            "The original script backup does not match Steam \(gameVersion). Preserve final.redscripts.bk outside the game and verify the game in Steam before retrying.")
+        try NativeRuntimeFiles.require(legacyBackupBefore == vanilla || before == vanilla || !stockHashes.values.contains(before),
+            "The original script cache does not match Steam \(gameVersion). Verify the game in Steam before retrying.")
+        return vanilla
     }
 
     static func allowsOriginal(before: String, legacyBackupBefore: String?, after: String?, vanilla: String) -> Bool {
-        if after == before { return true }
+        if after == before { return before == vanilla || !stockHashes.values.contains(before) }
         return legacyBackupBefore == vanilla && after == vanilla
     }
 }
@@ -111,8 +125,8 @@ enum NativeRuntimeLaunch {
         return environment
     }
     static func plan(gameRoot: URL, resources: URL, inherited: [String: String], recordPerformance: Bool) throws -> Plan {
-        let (manifest, _) = try NativeRuntimeManifest.load(resources: resources)
-        try NativeRuntimeFiles.require(try NativeRuntimeInstallation.current(gameRoot: gameRoot, resources: resources), "Native runtime installation is incomplete or changed. Click Install before Play.")
+        let (manifest, current) = try NativeRuntimeInstallation.inspect(gameRoot: gameRoot, resources: resources)
+        try NativeRuntimeFiles.require(current, "Native runtime installation is incomplete or changed. Click Install before Play.")
         var environment = try cleanEnvironment(inherited)
         environment.merge(manifest.environment, uniquingKeysWith: { _, selected in selected })
         environment["DYLD_INSERT_LIBRARIES"] = try manifest.injectedDylibs.map { try NativeRuntimeFiles.checked(gameRoot, $0).path }.joined(separator: ":")
@@ -176,11 +190,7 @@ enum NativeRuntimeLaunch {
         let before = NativeRuntimeFiles.hash(originalBytes)
         let legacyBackup = try NativeRuntimeFiles.checked(gameRoot, "r6/cache/final.redscripts.bk")
         let legacyBackupBefore = try NativeRuntimeFiles.read(legacyBackup).map(NativeRuntimeFiles.hash)
-        let vanilla = try NativeScriptCacheUpgrade.vanillaSHA256(for: manifest.gameVersion)
-        // SCC can restore this backup before it returns. Block a cache left by
-        // a different game build before invoking the compiler.
-        try NativeRuntimeFiles.require(legacyBackupBefore == nil || legacyBackupBefore == vanilla,
-            "The original script backup does not match Steam \(manifest.gameVersion). Preserve final.redscripts.bk outside the game and verify the game in Steam before retrying.")
+        let vanilla = try NativeScriptCacheUpgrade.validateInputs(before: before, legacyBackupBefore: legacyBackupBefore, gameVersion: manifest.gameVersion)
         // SCC also reads *.toml from redsUserHints when explaining a compile
         // failure. Binary AppleDouble copies there can obscure the real error.
         try NativeRuntimeSidecars.removeRecognized(gameRoot: gameRoot,
