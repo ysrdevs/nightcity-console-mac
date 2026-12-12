@@ -30,9 +30,13 @@ public static class NightCityModCompatibility
     internal static string GameVersion(string info)
     {
         var version = ReadGameProperty(info, "CFBundleShortVersionString");
-        if (version == "2.5.1" && (ReadGameProperty(info, "CFBundleIdentifier") != "com.cdprojektred.cyberpunk.steam"
-                                 || ReadGameProperty(info, "CFBundleVersion") != "5832355"))
-            throw new InvalidOperationException("Cyberpunk 2077 2.5.1 requires the supported macOS Steam build 5832355.");
+        if (version == "2.5.1")
+        {
+            var store = ReadGameProperty(info, "CFBundleIdentifier");
+            if (store is not ("com.cdprojektred.cyberpunk.steam" or "com.cdprojektred.cyberpunk.gog")
+                || ReadGameProperty(info, "CFBundleVersion") != "5832355")
+                throw new InvalidOperationException("Cyberpunk 2077 2.5.1 requires macOS Steam or GOG build 5832355 for script preparation.");
+        }
         return version;
     }
 

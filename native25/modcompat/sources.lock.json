@@ -9,7 +9,8 @@
     "additional_patches": [
       "archive-repack.patch",
       "import-preview.patch",
-      "steam-2.5.1.patch"
+      "steam-2.5.1.patch",
+      "gog-2.5.1.patch"
     ]
   },
   "wolvenkit": {
@@ -38,8 +39,8 @@
     "CyberwareEx-MIT.txt": "1d100b43953216b15bee84aa5f955e3976bab63e7a30bdf90836eb091f232c47",
     "EquipmentEx-MIT.txt": "abbe8d2050ded0d446f3a8b3b8efe3a35b0f392392f61d75f49fe59bd56d84e1",
     "Kraken-NOTICE.txt": "91c94e0a3d592765e79ada849a74513d998be6d7f2c7cce7d0c35155b90111dc",
-    "NightCityModCompatibility.cs": "d1a875e9e9b012576fcf61c8e8f67561134e689d651b77c6662d0fabe68e886c",
-    "README.md": "be027995685416e9b36629c3d1f4097e4a51b6927884108a4f084234c5e0f8d3",
+    "NightCityModCompatibility.cs": "a28ba3078b9eaab6077e3be9ea7b79a198b8d3de64a671771665026c2c89ea5d",
+    "README.md": "ad1f5b6647f01fcfa79cbe1f0e222c484b9a858b653a777ad28d1fc98b188168",
     "WolvenKit-GPL3.txt": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2",
     "nctool/Program.cs": "4cb5054b7d9cbdb9b26d714af68f7bd18bc999cf3379ad42c0008e92302c94b1",
     "nctool/nctool.csproj": "c8a33b96440d4614ba412b9b4d5e013fb66738ab5c57110210dd5f0d1e2ac576",
@@ -52,6 +53,7 @@
     "nctool/ModImport.cs": "8df8760d4582926d22613ea64a43439c19dda233a3577966f79a1444d749895a",
     "import-preview.patch": "40b05053dbeb4bf3472f78f604779511fbca1a798eeea77320c671dfaf3e4d8e",
     "build-kraken-macos.py": "6b7bea626232750fc34a46ad6aea2aa10e2ea522685400326a00653d517ec88e",
-    "steam-2.5.1.patch": "472bf2a29440e21ab8953e5584277f57f521d91ded3d160cca23522b12c9a8f5"
+    "steam-2.5.1.patch": "472bf2a29440e21ab8953e5584277f57f521d91ded3d160cca23522b12c9a8f5",
+    "gog-2.5.1.patch": "35f0b89ffbeb40607d08cd49a0f0c7e90cd95d7efe0bb505f187e3c9a765393b"
   }
 }

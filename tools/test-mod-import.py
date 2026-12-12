@@ -87,14 +87,40 @@ try:
     try:
         time.sleep(.15);assert process.poll() is None,'test process exited early';r=run('commit-import',request(g,[w],'running'),ok=False);assert 'Quit Cyberpunk' in r.stderr and len(inventory(g))==1;passed('external running game name refuses commit')
     finally:process.terminate();process.wait()
-    for label,source in [('VA',a.va_zip),('Equipment',a.equipment_zip),('Rippers',a.rippers_folder)]:
-        if not source:continue
-        source=pathlib.Path(source);before=inventory(source) if source.is_dir() else sha(source);g=game(label+'-real-game');w=root/(label+'-real-work');run('prepare-import',source,g,w,ok=True);rep=report(w);assert rep['files'] and len(inventory(g))==1
-        assert (inventory(source) if source.is_dir() else sha(source))==before
-        if label in ('VA','Equipment'):assert any(f['destination'].startswith('archive/Mac/mod/') and f['destination'].endswith('.archive.xl') for f in rep['files'])
-        run('commit-import',request(g,[w],label+'-real'),ok=True)
-        for f in rep['files']:assert sha(g/f['destination'])==f['sha256']
-        passed(label+' real package prepared/committed exact reviewed payload')
+    def store_info(store):
+        return plistlib.dumps(dict(CFBundleShortVersionString='2.5.1', CFBundleVersion='5832355',
+                                   CFBundleIdentifier='com.cdprojektred.cyberpunk.'+store))
+    for old,new in [('steam','gog'),('gog','steam')]:
+        g=game('swapped-'+old)
+        info=g/'Cyberpunk2077.app/Contents/Info.plist'
+        write(info,store_info(old))
+        g,s,w,r=prepare('swap-'+old,{'r6/scripts/Foo.reds':'module Foo\n'},g)
+        assert r.returncode==0 and report(w)['gameInfoSHA256']==sha(info)
+        write(info,store_info(new))
+        before=inventory(g)
+        error=run('commit-import',request(g,[w],'swap-'+old),ok=False)
+        assert 'selected game changed' in error.stderr and inventory(g)==before
+        passed(f'{old} preview rejected after {new} substitution, no writes')
+    for store in ('legacy','steam','gog'):
+        for label,source in [('VA',a.va_zip),('Equipment',a.equipment_zip),('Rippers',a.rippers_folder)]:
+            if not source:continue
+            source=pathlib.Path(source)
+            before=inventory(source) if source.is_dir() else sha(source)
+            name=label+'-'+store
+            g=game(name+'-real-game')
+            if store!='legacy':
+                write(g/'Cyberpunk2077.app/Contents/Info.plist',store_info(store))
+            w=root/(name+'-real-work')
+            run('prepare-import',source,g,w,ok=True)
+            rep=report(w)
+            assert rep['files'] and len(inventory(g))==1
+            assert rep['gameVersion']==('2.5.0' if store=='legacy' else '2.5.1')
+            assert (inventory(source) if source.is_dir() else sha(source))==before
+            if label in ('VA','Equipment'):
+                assert any(f['destination'].startswith('archive/Mac/mod/') and f['destination'].endswith('.archive.xl') for f in rep['files'])
+            run('commit-import',request(g,[w],name+'-real'),ok=True)
+            for f in rep['files']:assert sha(g/f['destination'])==f['sha256']
+            passed(name+' real package prepared/committed exact reviewed payload')
     print(f'{checks} checks passed; workspace: {root}')
 finally:
     if not a.keep:shutil.rmtree(root)

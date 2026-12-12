@@ -9,8 +9,9 @@ The complete patch applies at the recorded `cyberpunk-savekit-mac` base commit.
 ## Runtime behavior
 
 `nctool compat25 <gameDir>` reads the selected app's Info.plist. The existing
-2.5.0 adapters also apply to 2.5.1 for the macOS Steam build 5832355
-(`com.cdprojektred.cyberpunk.steam`). For 2.5.1, missing or different build
+2.5.0 adapters also apply to 2.5.1 for macOS Steam and GOG build 5832355
+(`com.cdprojektred.cyberpunk.steam` and `com.cdprojektred.cyberpunk.gog`).
+This covers script preparation only. Each native runtime requires independent validation. For 2.5.1, missing or different build
 or storefront metadata stops compatibility and mod import before deployment.
 The launcher separately checks the executable identity. Other versions retain
 the previous `compat25` no-op. On supported builds it checks all targets before writing, accepts
@@ -43,7 +44,7 @@ adaptations do not add extra installed script files.
 
 To reproduce the helper changes, check out the pinned `cyberpunk-savekit-mac`
 base, apply `nctool-compat.patch`, `archive-repack.patch`, `import-preview.patch`,
-then `steam-2.5.1.patch`. Populate `_refs/WolvenKit` at its recorded
+then `steam-2.5.1.patch` followed by `gog-2.5.1.patch`. Populate `_refs/WolvenKit` at its recorded
 commit and apply `wolvenkit-raw-buffers.patch`. The latter patch predates this
 release. Build the pinned Kraken source for Apple Silicon/macOS 15.5, then use
 that `libkraken.dylib` as the native input and publish with .NET 8:
@@ -107,7 +108,7 @@ python3 tools/test-modcompat.py --dotnet /path/to/dotnet \
 
 These create disposable fake game folders and test source/bundled layouts,
 repeat application, retained unrelated edits, refusal of modified targets and
-unknown versions, 2.5.1 Steam import preflight, storefront and build refusal,
+unknown versions, 2.5.1 Steam and GOG import preflight, storefront and build refusal,
 2.3.1 and 2.5.2 no-op behavior, rollback, actual Equipment ZIP contents
 installation, and actual VA 1.6.0 ZIP installation/resource validation. VA has
 optional Equipment imports that must not require an installed Equipment core. The Cyberware bundle fixture is synthesized from the pristine
