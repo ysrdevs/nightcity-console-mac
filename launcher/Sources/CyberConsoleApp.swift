@@ -32,6 +32,7 @@ final class Model: ObservableObject {
     @Published var installed: Bool = false
     @Published var gameVersion: String? = nil
     @Published private(set) var gameCompatibilityError: String?
+    private var gameInspectionID = UUID()
     @Published var updateText: String? = nil      // set when a newer release is found on GitHub
     @Published var updateURL: String? = nil
     @Published var updateTag: String? = nil        // the new release tag (for the "What's new in ..." title)
@@ -63,7 +64,8 @@ final class Model: ObservableObject {
 
     init() {
         NativeModPackages.configureLaunch()
-        gamePath = defaults.string(forKey: "gamePath") ?? Const.defaultGame
+        gamePath = GOGInstallation.initialFolder(saved: defaults.string(forKey: "gamePath"), steam: Const.defaultGame,
+            applications: FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask))
         recordPerformance = defaults.bool(forKey: "recordPerformance")
         do { optionalMods = try OptionalModCatalog.load(resources: Bundle.main.resourceURL).mods }
         catch { optionalModsError = error.localizedDescription }
@@ -288,10 +290,33 @@ final class Model: ObservableObject {
     }
 
     private func refreshGameCompatibility() {
-        gameVersion = readGameVersion()
+        let request = UUID()
+        gameInspectionID = request
+        gameVersion = nil
         gameCompatibilityError = nil
         installed = false
         guard gameFound else { return }
+        let root = URL(fileURLWithPath: gamePath)
+        let info: NativeRuntimeManifest.GameInfo
+        do { info = try NativeRuntimeManifest.gameInfo(root: root) }
+        catch { gameCompatibilityError = error.localizedDescription; return }
+        gameVersion = info.CFBundleShortVersionString
+        if info.CFBundleIdentifier == NativeRuntimeManifest.gogBundleID {
+            // Remain blocked throughout the read-only check, including on the
+            // legacy path. Never pass this folder to the Steam installer.
+            gameCompatibilityError = "Checking the GOG installation…"
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let reason: String
+                do { reason = try GOGInstallation.mac251.inspect(root: root).blockedReason }
+                catch { reason = error.localizedDescription }
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.gameInspectionID == request else { return }
+                    self.gameCompatibilityError = reason
+                    self.status = reason
+                }
+            }
+            return
+        }
         if nativeRuntime25 {
             guard let resources = Bundle.main.resourceURL else { gameCompatibilityError = "Bundle resources missing."; return }
             do {

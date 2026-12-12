@@ -38,7 +38,12 @@ struct NativeRuntimeManifest: Codable {
         version == "2.5.0" || version == "2.5.1"
     }
     static let steamBundleID = "com.cdprojektred.cyberpunk.steam"
-    private struct GameInfo: Decodable {
+    static let gogBundleID = "com.cdprojektred.cyberpunk.gog"
+    static let galaxyBase = "1423049311"
+    static let galaxyExpansion = "1256837418"
+    static func galaxyCatalog(_ product: String) -> String { "Contents/Resources/goggame-\(product)" }
+
+    struct GameInfo: Decodable {
         let CFBundleIdentifier: String
         let CFBundleShortVersionString: String
         let CFBundleVersion: String?
@@ -145,14 +150,33 @@ struct NativeRuntimeManifest: Codable {
         return !["settings.json", "config.json", "runtime-status.json"].contains(leaf) && !leaf.hasSuffix(".log") && !components.contains("module-data")
     }
 
-    func verifyGame(root: URL) throws {
+    static func gameInfo(root: URL) throws -> GameInfo {
         let gameRoot = root.absoluteURL
         try NativeRuntimeFiles.validateRoot(root, kind: "game")
         let plist = try NativeRuntimeFiles.checked(gameRoot, "Cyberpunk2077.app/Contents/Info.plist")
         guard let data = try NativeRuntimeFiles.read(plist, maximum: 1024 * 1024),
               let info = try? PropertyListDecoder().decode(GameInfo.self, from: data) else {
-            throw NativeRuntimeError(message: "Cannot verify the selected game’s version and storefront. Select a complete macOS Steam installation.")
+            throw NativeRuntimeError(message: "Cannot verify the selected game’s version and storefront. Select a complete macOS installation.")
         }
+        // Use metadata rather than a directory name to recognize a moved library.
+        // Never treat a hybrid installation as the Steam profile, even after a
+        // game update changed Info.plist in an already selected directory.
+        if info.CFBundleIdentifier == steamBundleID && info.CFBundleShortVersionString == "2.5.1" {
+            let productFiles = [galaxyBase, galaxyExpansion].flatMap { product in
+                [galaxyCatalog(product) + ".info", galaxyCatalog(product) + ".hashdb"]
+            }
+            for path in productFiles + ["Cyberpunk2077.app/Contents/Frameworks/libGameServicesGOG.dylib"] {
+                let file = try NativeRuntimeFiles.checked(gameRoot, path)
+                try NativeRuntimeFiles.require(!FileManager.default.fileExists(atPath: file.path),
+                    "Steam and GOG files were found together. Select a separate, complete game folder.")
+            }
+        }
+        return info
+    }
+
+    func verifyGame(root: URL) throws {
+        let gameRoot = root.absoluteURL
+        let info = try Self.gameInfo(root: gameRoot)
         try NativeRuntimeFiles.require(info.CFBundleIdentifier == Self.steamBundleID,
             "This native runtime requires the macOS Steam edition. Select the Steam game folder.")
         try NativeRuntimeFiles.require(info.CFBundleShortVersionString == gameVersion,

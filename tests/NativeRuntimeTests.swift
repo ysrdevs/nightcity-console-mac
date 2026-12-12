@@ -188,6 +188,7 @@ import Darwin
         defer { try? FileManager.default.removeItem(at: parent) }
         try verifyImageReads(parent)
         try verifyProfiles(parent)
+        try verifyGOG(parent)
         var f = try Fixture(parent, "fresh")
         try f.write("red4ext/cybermodman_names.json", "user weapon definitions")
         try f.write("r6/scripts/Untouched/mod.reds", "user mod")
