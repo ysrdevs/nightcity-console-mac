@@ -182,12 +182,67 @@ import Darwin
         let future = try Fixture(parent, "future", version: "2.5.2")
         try refuses("Unsupported native runtime") { try future.install() }
     }
+    // Only the fixture copy receives synthetic files. An optional actual GOG
+    // path is used for read-only selection and database verification.
+    static func verifyDualProfile(_ parent: URL) throws {
+        typealias M = NativeRuntimeManifest
+        let sample = try Fixture(parent, "two-store", version: "2.5.1")
+        let source = sample.resources.appendingPathComponent("native20")
+        let other = sample.resources.appendingPathComponent("native20-gog")
+        try FileManager.default.copyItem(at: source, to: other)
+        let steam = sample.manifest
+        try check(steam.storeBundleID == M.steamBundleID && steam.payloadPrefix == "native20/payload/")
+        try sample.writeInfo("2.5.1", bundleID: M.gogBundleID)
+        try refuses("storefront mismatch") { try sample.install() }
+        try check(sample.read(NativeRuntimeInstallation.receiptPath) == nil)
+        let url = sample.resources.appendingPathComponent(M.gogManifestRelative)
+        let game = GOGInstallation.mac251
+        let db = other.appendingPathComponent("payload/" + M.databasePath)
+        let steamDB = try Data(contentsOf: db)
+        var body = try JSONSerialization.jsonObject(with: steamDB) as! [String: Any]
+        body["uuid"] = game.uuid
+        let corrected = try JSONSerialization.data(withJSONObject: body)
+        func prepare(_ bytes: Data, text: String = GOGInstallation.mac251.textSHA256) throws -> M {
+            try NativeRuntimeFiles.write(bytes, to: db)
+            let files = steam.files.map { entry -> M.File in
+                if entry.path != M.databasePath { return entry }
+                return .init(path: entry.path, sha256: NativeRuntimeFiles.hash(bytes), mode: entry.mode)
+            }
+            let manifest = M(schema: 1, backend: steam.backend, gameVersion: "2.5.1",
+                executable: .init(relativePath: steam.executable.relativePath, uuid: game.uuid, textSHA256: text),
+                files: files, injectedDylibs: steam.injectedDylibs, scriptRoots: steam.scriptRoots,
+                environment: steam.environment, previousFiles: [:], retiredFiles: [:], requiresPreparedPackages: true)
+            try NativeRuntimeFiles.write(JSONEncoder().encode(manifest), to: url)
+            return manifest
+        }
+        _ = try prepare(corrected, text: steam.executable.textSHA256)
+        try refuses("storefront mismatch") { try sample.install() }
+        let gog = try prepare(corrected)
+        try check(gog.storeBundleID == M.gogBundleID && gog.payloadPrefix == "native20-gog/payload/")
+        try refuses("base game catalog") { try sample.install() }
+        try check(!FileManager.default.fileExists(atPath: sample.game.appendingPathComponent("red4ext").path))
+        try sample.writeInfo("2.5.1")
+        try check(M.load(resources: sample.resources, forGame: sample.game).0.storeBundleID == M.steamBundleID)
+        if let path = ProcessInfo.processInfo.environment["NCC_TEST_GOG_READ_ONLY"], !path.isEmpty {
+            let actual = URL(fileURLWithPath: path, isDirectory: true)
+            let selected = try M.load(resources: sample.resources, forGame: actual)
+            try check(selected.0.storeBundleID == M.gogBundleID)
+            try check(selected.1 == NativeRuntimeFiles.hash(Data(contentsOf: url)))
+            _ = try prepare(steamDB)
+            try refuses("address database") { _ = try M.load(resources: sample.resources, forGame: actual) }
+        }
+        // A GOG profile in the primary slot must never become Steam.
+        try NativeRuntimeFiles.write(JSONEncoder().encode(gog), to: sample.resources.appendingPathComponent(M.manifestRelative))
+        try refuses("storefront mismatch") { try sample.install() }
+    }
+
     static func main() throws {
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-native-runtime-tests-" + UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: parent) }
         try verifyImageReads(parent)
         try verifyProfiles(parent)
+        try verifyDualProfile(parent)
         try verifyGOG(parent)
         var f = try Fixture(parent, "fresh")
         try f.write("red4ext/cybermodman_names.json", "user weapon definitions")

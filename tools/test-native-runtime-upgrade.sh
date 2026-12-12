@@ -56,7 +56,7 @@ selected['archive'] = str(archive)
 (temp / 'result-path').write_text(str(a.result.resolve()))
 PY
 
-swiftc launcher/Sources/NativeRuntimeManifest.swift \
+swiftc launcher/Sources/NativeRuntimeManifest.swift launcher/Sources/GOGInstallation.swift \
   launcher/Sources/NativeRuntimeInstallation.swift \
   tests/NativeRuntimeUpgradeTests.swift -o "$UPGRADE_TEST_DIR/upgrade-tests"
 "$UPGRADE_TEST_DIR/upgrade-tests" "$UPGRADE_TEST_DIR/published-legacy" \

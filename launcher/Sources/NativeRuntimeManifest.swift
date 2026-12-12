@@ -33,7 +33,7 @@ struct NativeRuntimeManifest: Codable {
     let retiredFiles: [String: [String]]
     let requiresPreparedPackages: Bool
 
-    // Routes only. The signed app contains one build-specific payload.
+    // Each store uses its own manifest, receipt digest and runtime payload.
     static func isNativeVersion(_ version: String?) -> Bool {
         version == "2.5.0" || version == "2.5.1"
     }
@@ -84,6 +84,19 @@ struct NativeRuntimeManifest: Codable {
     }
 
     static let manifestRelative = "native20/manifest.json"
+    static let gogManifestRelative = "native20-gog/manifest.json"
+
+    // Schema 1 has no user-supplied store string. Only the exact reviewed
+    // image can be interpreted as a GOG profile, even in a renamed directory.
+    var storeBundleID: String {
+        let gog = GOGInstallation.mac251
+        if gameVersion == "2.5.1" && executable.uuid.uppercased() == gog.uuid &&
+            executable.textSHA256 == gog.textSHA256 { return Self.gogBundleID }
+        return Self.steamBundleID
+    }
+    var payloadPrefix: String {
+        storeBundleID == Self.gogBundleID ? "native20-gog/payload/" : "native20/payload/"
+    }
     static let runtimePath = "red4ext/plugins/NightCityRuntime/NightCityRuntime.dylib"
     static let frontendPath = "red4ext/NightCityFrontend.dylib"
     static let dataPath = "red4ext/nightcity-native20"
@@ -92,23 +105,29 @@ struct NativeRuntimeManifest: Codable {
     static func load(resources: URL, forGame gameRoot: URL? = nil) throws -> (NativeRuntimeManifest, String) {
         let resourceRoot = resources.absoluteURL
         try NativeRuntimeFiles.validateRoot(resources, kind: "app resources")
-        let url = try NativeRuntimeFiles.checked(resourceRoot, manifestRelative)
+        let forGalaxy = try gameRoot.map { try gameInfo(root: $0).CFBundleIdentifier == gogBundleID } ?? false
+        let url = try NativeRuntimeFiles.checked(resourceRoot, forGalaxy ? gogManifestRelative : manifestRelative)
         guard let data = try NativeRuntimeFiles.read(url, maximum: 2 * 1024 * 1024) else {
+            if forGalaxy {
+                throw NativeRuntimeError(message: "This app has no matching GOG profile. A Steam edition runtime cannot be installed here.")
+            }
             throw NativeRuntimeError(message: "This copy of NightCity Console has no native Steam 2.5 profile. Install a release for your exact game version.")
         }
         let manifest = try JSONDecoder().decode(Self.self, from: data)
         try manifest.validate()
+        try NativeRuntimeFiles.require(manifest.storeBundleID == (forGalaxy ? gogBundleID : steamBundleID),
+            "Native profile storefront mismatch. The GOG and Steam edition runtimes are separate.")
         if let gameRoot { try manifest.verifyGame(root: gameRoot) }
         if manifest.gameVersion == "2.5.1" {
             // A re-labelled 2.5.0 database must fail before installation, even
             // when its own file hash still matches the inventory.
-            let database = try NativeRuntimeFiles.checked(resourceRoot, "native20/payload/" + databasePath)
+            let database = try NativeRuntimeFiles.checked(resourceRoot, manifest.payloadPrefix + databasePath)
             guard let entry = manifest.files.first(where: { $0.path == databasePath }),
                   let bytes = try NativeRuntimeFiles.read(database, maximum: 16 * 1024 * 1024),
                   NativeRuntimeFiles.hash(bytes) == entry.sha256,
                   let identity = try? JSONDecoder().decode(DatabaseIdentity.self, from: bytes),
                   identity.matches(manifest) else {
-                throw NativeRuntimeError(message: "The bundled address database does not match the Steam 2.5.1 profile.")
+                throw NativeRuntimeError(message: "The bundled address database does not match the selected 2.5.1 profile.")
             }
         }
         return (manifest, NativeRuntimeFiles.hash(data))
@@ -177,6 +196,11 @@ struct NativeRuntimeManifest: Codable {
     func verifyGame(root: URL) throws {
         let gameRoot = root.absoluteURL
         let info = try Self.gameInfo(root: gameRoot)
+        if storeBundleID == Self.gogBundleID {
+            // Recheck the actual files even after successful folder selection.
+            _ = try GOGInstallation.mac251.inspect(root: gameRoot)
+            return
+        }
         try NativeRuntimeFiles.require(info.CFBundleIdentifier == Self.steamBundleID,
             "This native runtime requires the macOS Steam edition. Select the Steam game folder.")
         try NativeRuntimeFiles.require(info.CFBundleShortVersionString == gameVersion,

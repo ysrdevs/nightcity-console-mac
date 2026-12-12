@@ -41,7 +41,7 @@ enum NativeRuntimeInstallation {
             let desired = Dictionary(uniqueKeysWithValues: manifest.files.map { ($0.path, $0) })
             var source: [String: URL] = [:]
             for file in manifest.files {
-                let url = try NativeRuntimeFiles.checked(resources, "native20/payload/" + file.path)
+                let url = try NativeRuntimeFiles.checked(resources, manifest.payloadPrefix + file.path)
                 guard let bytes = try NativeRuntimeFiles.read(url), NativeRuntimeFiles.hash(bytes) == file.sha256 else {
                     throw NativeRuntimeError(message: "Bundled native file is missing or damaged: \(file.path)")
                 }
