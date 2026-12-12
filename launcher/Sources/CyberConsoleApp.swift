@@ -243,6 +243,7 @@ final class Model: ObservableObject {
                 let store = try NativeModPackages.lockStore(root, gameClosed: Self.nativeGameClosed)
                 try store.withLaunchLock {
                     try NativeModTransaction.recover(root: root)
+                    try NativeRuntimeInstallation.requireModRuntime(gameRoot: root, resources: resources)
                     _ = try NativeRuntimeCommand.run(URL(fileURLWithPath: tool), arguments: ["compat25", root.path], directory: root,
                         environment: NativeRuntimeLaunch.cleanEnvironment(ProcessInfo.processInfo.environment), maximumOutput: 1024 * 1024, timeout: 120)
                     try validateNativeModScripts(root: root, resources: resources)
@@ -1245,15 +1246,18 @@ final class Model: ObservableObject {
     }
 
     private func validateNativeModScripts(root: URL, resources: URL) throws {
-        let refused = try stageNativePluginScripts()
-        guard refused.isEmpty else { throw NativeRuntimeError(message: "Plugin verification refused: \(refused.joined(separator: ", "))") }
-        try NativeRuntimeLaunch.compile(gameRoot: root, resources: resources, inherited: ProcessInfo.processInfo.environment)
+        let environment = ProcessInfo.processInfo.environment
+        try NativeRuntimeInstallation.validateModScripts(gameRoot: root, resources: resources,
+            gameClosed: Self.nativeGameClosed,
+            stage: { try NativeRuntimeLaunch.stagePluginScripts(gameRoot: $0, inherited: environment) },
+            compile: { try NativeRuntimeLaunch.compileVerifiedScripts(gameRoot: $0, manifest: $1, inherited: environment) })
     }
     func confirmNativeModImport(_ review: NativeModPackages.Review) {
         guard nativeModPreview?.id == review.id, canChangeGameFiles(), gamePath == review.gameRoot.path else { return }
         busy = true; busyDetail = "Revalidating and installing original mods…"; status = busyDetail
         DispatchQueue.global(qos: .userInitiated).async {
             do {
+                try NativeRuntimeInstallation.requireModRuntime(gameRoot: review.gameRoot, resources: review.resources)
                 try NativeModPackages.apply(review, gameClosed: Self.nativeGameClosed,
                     validateScripts: { try self.validateNativeModScripts(root: review.gameRoot, resources: review.resources) })
                 DispatchQueue.main.async { self.busy = false; self.nativeModPreview = nil; self.refreshMods(); self.status = "Original mods installed. Click Play to load the selected native revision." }
@@ -1270,6 +1274,7 @@ final class Model: ObservableObject {
         busy = true; busyDetail = "Restoring the previous native mod selection…"; status = busyDetail
         DispatchQueue.global(qos: .userInitiated).async {
             do {
+                try NativeRuntimeInstallation.requireModRuntime(gameRoot: root, resources: resources)
                 try NativeModPackages.restorePrevious(gameRoot: root, gameClosed: Self.nativeGameClosed,
                     validateScripts: { try self.validateNativeModScripts(root: root, resources: resources) })
                 DispatchQueue.main.async { self.busy = false; self.refreshMods(); self.status = "Previous native mod selection restored. Settings, saves and Creator definitions were kept." }
@@ -1290,7 +1295,8 @@ final class Model: ObservableObject {
         }
     }
     func removeNativeMod(_ id: String) {
-        changeNativeSelection("Removing the selected native mod…", success: "Native mod removed. Settings and unrelated mods were kept. Restore previous is available.") { root, _, compile in
+        changeNativeSelection("Removing the selected native mod…", success: "Native mod removed. Settings and unrelated mods were kept. Restore previous is available.") { root, resources, compile in
+            try NativeRuntimeInstallation.requireModRuntime(gameRoot: root, resources: resources)
             try NativeModPackages.remove(id, gameRoot: root, gameClosed: Self.nativeGameClosed, validateScripts: compile)
         }
     }
@@ -1300,7 +1306,8 @@ final class Model: ObservableObject {
         }
     }
     func applyNativeProfile(_ profile: NativeModProfiles.Profile) {
-        changeNativeSelection("Preparing \(profile.name)…", success: "Selected \(profile.name). Click Play to use this profile.") { root, _, compile in
+        changeNativeSelection("Preparing \(profile.name)…", success: "Selected \(profile.name). Click Play to use this profile.") { root, resources, compile in
+            try NativeRuntimeInstallation.requireModRuntime(gameRoot: root, resources: resources)
             try NativeModProfiles.apply(profile, root: root, gameClosed: Self.nativeGameClosed, validateScripts: compile)
         }
     }
@@ -1637,7 +1644,7 @@ struct ContentView: View {
                             Text(mod.label).font(.callout); Spacer()
                             Text("Native").font(.caption2).foregroundColor(.secondary)
                             Button { m.removeNativeMod(mod.id) } label: { Image(systemName: "trash") }
-                                .buttonStyle(.borderless).foregroundColor(.red).disabled(m.gameCompatibilityError != nil || changesDisabled).help("Remove \(mod.label)")
+                                .buttonStyle(.borderless).foregroundColor(.red).disabled(!m.installed || m.gameCompatibilityError != nil || changesDisabled).help("Remove \(mod.label)")
                         }.padding(.horizontal, 6).padding(.vertical, 3)
                     }
                     ForEach(m.mods) { mod in

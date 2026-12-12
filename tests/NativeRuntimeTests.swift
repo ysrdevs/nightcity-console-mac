@@ -442,11 +442,83 @@ import Darwin
         try check(fixture.read(checker) == Data("external edit".utf8) && !fm.isExecutableFile(atPath: checkerURL.path))
     }
 
+    static func verifyModChanges(_ parent: URL) throws {
+        let f = try Fixture(parent, "plugin-validation", version: "2.5.1", includeChecker: true)
+        let checker = "red4ext/bin/red4ext_plugin_check"
+        let compiler = "engine/tools/scc"
+        let script = "red4ext/plugins/NightCityRuntime/scripts/NativeSession/Session.reds"
+        var calls: [String] = []
+        var running = false
+        func validate(refused: [String] = [], whileStaging: () throws -> Void = {},
+                      whileCompiling: () throws -> Void = {}) throws {
+            calls.removeAll()
+            try NativeRuntimeInstallation.validateModScripts(gameRoot: f.game, resources: f.resources,
+                gameClosed: { !running },
+                stage: { root in
+                    try check(root == f.game)
+                    calls.append("checker")
+                    try whileStaging()
+                    return refused
+                },
+                compile: { root, profile in
+                    try check(root == f.game && profile.executable.uuid == f.manifest.executable.uuid)
+                    calls.append("compiler")
+                    try whileCompiling()
+                })
+        }
+        try refuses("reinstall") { try validate() }
+        try check(calls.isEmpty)
+        try f.install()
+        try validate()
+        try check(calls == ["checker", "compiler"])
+        for path in [compiler, checker, "engine/tools/libscc_lib.dylib", script] {
+            let target = f.game.appendingPathComponent(path)
+            let original = try f.read(path)!
+            func restore() throws {
+                try NativeRuntimeFiles.write(original, to: target)
+                try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: target.path)
+            }
+            try f.write(path, "changed")
+            try check(NativeRuntimeInstallation.matchingReceipt(gameRoot: f.game, resources: f.resources))
+            try refuses("reinstall") { try validate() }
+            try check(calls.isEmpty)
+            try restore()
+            try refuses("reinstall") { try validate(whileStaging: { try f.write(path, "changed") }) }
+            try check(calls == ["checker"])
+            try restore()
+            try refuses("reinstall") { try validate(whileCompiling: { try f.write(path, "changed") }) }
+            try check(calls == ["checker", "compiler"])
+            try restore()
+        }
+        try refuses("plugin verification refused") { try validate(refused: ["other"]) }
+        try check(calls == ["checker"])
+        try refuses("Quit Cyberpunk") { try validate(whileStaging: { running = true }) }
+        try check(calls == ["checker"])
+        running = false
+        try validate(whileStaging: {
+            try refuses("Another native installation") { try f.install() }
+        })
+        try check(calls == ["checker", "compiler"])
+        try f.write(NativeRuntimeInstallation.pendingPath, "interrupted")
+        try refuses("reinstall") { try validate() }
+        try check(calls.isEmpty)
+        try FileManager.default.removeItem(at: f.game.appendingPathComponent(NativeRuntimeInstallation.pendingPath))
+        try f.write(NativeRuntimeInstallation.receiptPath, "{}")
+        try refuses { try validate() }
+        try check(calls.isEmpty)
+        let incomplete = try Fixture(parent, "untracked-checker", version: "2.5.1")
+        try incomplete.install()
+        try refuses("plugin checker") {
+            try NativeRuntimeInstallation.requireModRuntime(gameRoot: incomplete.game, resources: incomplete.resources)
+        }
+    }
+
     static func main() throws {
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-native-runtime-tests-" + UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: parent) }
         try verifyLaunchTools(parent)
+        try verifyModChanges(parent)
         try verifySteamSignature(parent)
         try verifyInstallPreflight(parent)
         try verifyImageReads(parent)

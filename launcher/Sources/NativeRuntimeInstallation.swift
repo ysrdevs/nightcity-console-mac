@@ -50,6 +50,48 @@ enum NativeRuntimeInstallation {
         try inspect(gameRoot: gameRoot, resources: resources).current
     }
 
+    // The selection may outlive an update, a repair, or a preview. A receipt
+    // match by itself says nothing about the tools still on disk.
+    private static let changedRuntime = "Native runtime files changed. Reinstall NightCity Console before changing mods."
+
+    @discardableResult
+    static func requireModRuntime(gameRoot: URL, resources: URL) throws -> (NativeRuntimeManifest, String) {
+        let (manifest, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
+        try NativeRuntimeFiles.require(try installedFilesMatch(gameRoot, manifest, digest), changedRuntime)
+        if manifest.gameVersion == "2.5.1" {
+            let executables = Set(manifest.files.filter { $0.mode == 0o755 }.map(\.path))
+            try NativeRuntimeFiles.require(NativeRuntimeManifest.launchTools.isSubset(of: executables),
+                "The native package is missing a verified compiler or plugin checker.")
+        }
+        return (manifest, digest)
+    }
+
+    // The surrounding mod transaction holds its own selection lock. Exclude
+    // install and recovery while checking plugins and rebuilding its cache.
+    static func validateModScripts(gameRoot: URL, resources: URL, gameClosed: () -> Bool,
+                                   stage: (URL) throws -> [String],
+                                   compile: (URL, NativeRuntimeManifest) throws -> Void) throws {
+        try NativeRuntimeFiles.validateRoot(gameRoot, kind: "game")
+        try locked(root: gameRoot) {
+            func requireClosed() throws {
+                try NativeRuntimeFiles.require(gameClosed(), "Quit Cyberpunk before changing mods.")
+            }
+            let (manifest, digest) = try requireModRuntime(gameRoot: gameRoot, resources: resources)
+            try requireClosed()
+            let refused = try stage(gameRoot)
+            try NativeRuntimeFiles.require(refused.isEmpty,
+                "Plugin verification refused: \(refused.joined(separator: ", "))")
+            // Check the same installed tools and sources again before SCC.
+            // No need to re-read the full GOG content catalog in this step.
+            try NativeRuntimeFiles.require(try installedFilesMatch(gameRoot, manifest, digest), changedRuntime)
+            try requireClosed()
+            try compile(gameRoot, manifest)
+            let (_, finalDigest) = try requireModRuntime(gameRoot: gameRoot, resources: resources)
+            try NativeRuntimeFiles.require(digest == finalDigest, changedRuntime)
+            try requireClosed()
+        }
+    }
+
     // A byte-for-byte match alone cannot run a compiler or plugin checker.
     // Only restore execute permission for a known, digest-verified tool.
     private static func runnable(_ entry: NativeRuntimeManifest.File, at url: URL) -> Bool {
@@ -59,14 +101,18 @@ enum NativeRuntimeInstallation {
 
     static func inspect(gameRoot: URL, resources: URL) throws -> (manifest: NativeRuntimeManifest, current: Bool) {
         let (manifest, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
-        if try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, pendingPath), maximum: 2 * 1024 * 1024) != nil { return (manifest, false) }
-        guard let receipt = try receipt(gameRoot), receipt.manifestSHA256 == digest && receipt.files == Dictionary(uniqueKeysWithValues: manifest.files.map { ($0.path, $0.sha256) }) else { return (manifest, false) }
+        return (manifest, try installedFilesMatch(gameRoot, manifest, digest))
+    }
+
+    private static func installedFilesMatch(_ gameRoot: URL, _ manifest: NativeRuntimeManifest, _ digest: String) throws -> Bool {
+        if try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, pendingPath), maximum: 2 * 1024 * 1024) != nil { return false }
+        guard let receipt = try receipt(gameRoot), receipt.manifestSHA256 == digest && receipt.files == Dictionary(uniqueKeysWithValues: manifest.files.map { ($0.path, $0.sha256) }) else { return false }
         for file in manifest.files {
             let target = try NativeRuntimeFiles.checked(gameRoot, file.path)
             guard let bytes = try NativeRuntimeFiles.read(target), NativeRuntimeFiles.hash(bytes) == file.sha256,
-                  runnable(file, at: target) else { return (manifest, false) }
+                  runnable(file, at: target) else { return false }
         }
-        return (manifest, true)
+        return true
     }
 
     static func install(gameRoot: URL, resources: URL, gameClosed: () -> Bool,
