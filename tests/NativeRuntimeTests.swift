@@ -126,6 +126,19 @@ import Darwin
         try refuses("Detected Steam 2.5.1") { _ = try NativeRuntimeLaunch.plan(gameRoot: old.game, resources: old.resources, inherited: [:], recordPerformance: false) }
         try refuses("Detected Steam 2.5.1") { try NativeRuntimeLaunch.ensureEntitlements(gameRoot: old.game, resources: old.resources, inherited: [:]) }
         try check(old.read(NativeRuntimeInstallation.receiptPath) == receipt)
+        // A different 2.5.0 installation or a damaged receipt must not replace
+        // the unsupported game message with installation or recovery advice.
+        var other = try Fixture(parent, "other-profile")
+        try other.update()
+        try other.install()
+        let otherReceipt = try other.read(NativeRuntimeInstallation.receiptPath)!
+        try check(otherReceipt != receipt)
+        let blocked = "Detected Steam 2.5.1. This app’s 2.5.0 runtime is incompatible. You need a NightCity Console release for Steam 2.5.1."
+        for bytes in [receipt!, otherReceipt, Data("damaged receipt".utf8)] {
+            try NativeRuntimeFiles.write(bytes, to: old.game.appendingPathComponent(NativeRuntimeInstallation.receiptPath))
+            try refuses(blocked) { _ = try NativeRuntimeInstallation.matchingReceipt(gameRoot: old.game, resources: old.resources) }
+            try check(old.read(NativeRuntimeInstallation.receiptPath) == bytes)
+        }
         try refuses("does not match") { _ = try NativeRuntimeManifest.load(resources: patch.resources, forGame: old.game) }
         try patch.writeInfo("2.5.0")
         try refuses("Detected Steam 2.5.0") { try patch.install() }

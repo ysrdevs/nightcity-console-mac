@@ -1460,7 +1460,7 @@ struct ContentView: View {
                     .disabled(!m.installed || changesDisabled)
             }
 
-            if m.needsDiskAccess {
+            if m.needsDiskAccess && m.gameCompatibilityError == nil {
                 HStack(spacing: 10) {
                     Button("Open Privacy Settings") { m.openFullDiskAccess() }
                     Text("Enable NightCity Console under Full Disk Access, then click Install again.")
@@ -1550,6 +1550,9 @@ struct ContentView: View {
                         .font(.caption2).foregroundColor(.secondary)
                 }
                 .padding(.horizontal, 12)
+            } else if m.gameCompatibilityError != nil {
+                Label("Mod installation blocked", systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundColor(.secondary)
             } else if resolvingDrop {
                 ProgressView("Reading dropped mods…").font(.callout)
             } else if m.gameIsRunning {

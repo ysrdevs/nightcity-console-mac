@@ -156,7 +156,7 @@ struct NativeRuntimeManifest: Codable {
         try NativeRuntimeFiles.require(info.CFBundleIdentifier == Self.steamBundleID,
             "This native runtime requires the macOS Steam edition. Select the Steam game folder.")
         try NativeRuntimeFiles.require(info.CFBundleShortVersionString == gameVersion,
-            "Detected Steam \(info.CFBundleShortVersionString). This app only includes a native profile for \(gameVersion). Install a NightCity Console release for \(info.CFBundleShortVersionString).")
+            "Detected Steam \(info.CFBundleShortVersionString). This app’s \(gameVersion) runtime is incompatible. You need a NightCity Console release for Steam \(info.CFBundleShortVersionString).")
         try NativeRuntimeFiles.require(gameVersion != "2.5.1" || info.CFBundleVersion == "5832355",
             "This Steam 2.5.1 build requires a different native profile. Check the installed game version.")
         let url = try NativeRuntimeFiles.checked(gameRoot, executable.relativePath)
