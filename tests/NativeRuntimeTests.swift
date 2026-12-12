@@ -218,6 +218,38 @@ import Darwin
         _ = try prepare(corrected, text: steam.executable.textSHA256)
         try refuses("storefront mismatch") { try sample.install() }
         let gog = try prepare(corrected)
+        try refuses("Incomplete GOG package") { try gog.validateGOGPair(steam: steam) }
+        try refuses("matching Steam and GOG") { try steam.validateGOGPair(steam: gog) }
+        func player(_ profile: M, distinct: Set<String> = [], prepared: Bool = true) throws -> M {
+            var files = profile.files.map { file in
+                distinct.contains(file.path)
+                    ? M.File(path: file.path, sha256: NativeRuntimeFiles.hash(Data(("variant:" + file.path).utf8)), mode: file.mode)
+                    : file
+            }
+            for plugin in ["ArchiveXL", "TweakXL", "Codeware", "ModSettings", "input_loader"] {
+                let path = "red4ext/plugins/\(plugin)/\(plugin).dylib"
+                files.append(.init(path: path, sha256: NativeRuntimeFiles.hash(Data(path.utf8)), mode: 0o755))
+            }
+            let result = M(schema: profile.schema, backend: profile.backend, gameVersion: profile.gameVersion,
+                executable: profile.executable, files: files, injectedDylibs: profile.injectedDylibs, scriptRoots: profile.scriptRoots,
+                environment: profile.environment, previousFiles: [:], retiredFiles: [:], requiresPreparedPackages: prepared)
+            try result.validate()
+            return result
+        }
+        let primary = try player(steam)
+        let separate: Set<String> = ["red4ext/RED4ext.dylib", M.runtimePath]
+        let complete = try player(gog, distinct: separate)
+        try complete.validateGOGPair(steam: primary)
+        for name in separate {
+            try refuses("duplicates a Steam component") {
+                try player(gog, distinct: separate.subtracting([name])).validateGOGPair(steam: primary)
+            }
+        }
+        try refuses("matching Steam and GOG") { try player(gog, distinct: separate, prepared: false).validateGOGPair(steam: primary) }
+        try refuses("script packages differ") {
+            let script = gog.files.first(where: { $0.path.hasSuffix(".reds") })!.path
+            try player(gog, distinct: separate.union([script])).validateGOGPair(steam: primary)
+        }
         try check(gog.storeBundleID == M.gogBundleID && gog.payloadPrefix == "native20-gog/payload/")
         try refuses("base game catalog") { try sample.install() }
         try check(!FileManager.default.fileExists(atPath: sample.game.appendingPathComponent("red4ext").path))
@@ -228,6 +260,19 @@ import Darwin
             let selected = try M.load(resources: sample.resources, forGame: actual)
             try check(selected.0.storeBundleID == M.gogBundleID)
             try check(selected.1 == NativeRuntimeFiles.hash(Data(contentsOf: url)))
+            try refuses("Incomplete GOG package") {
+                _ = try NativeRuntimeInstallation.gogPlayerReceipt(gameRoot: actual, resources: sample.resources)
+            }
+            let primaryURL = sample.resources.appendingPathComponent(M.manifestRelative)
+            try NativeRuntimeFiles.write(JSONEncoder().encode(primary), to: primaryURL)
+            try NativeRuntimeFiles.write(JSONEncoder().encode(complete), to: url)
+            try check(try !NativeRuntimeInstallation.gogPlayerReceipt(gameRoot: actual, resources: sample.resources))
+            try FileManager.default.removeItem(at: url)
+            try refuses("does not include") {
+                _ = try NativeRuntimeInstallation.gogPlayerReceipt(gameRoot: actual, resources: sample.resources)
+            }
+            try NativeRuntimeFiles.write(JSONEncoder().encode(steam), to: primaryURL)
+            _ = try prepare(corrected)
             try verifyGOGTransaction(parent, source: actual, profile: gog, database: corrected)
             _ = try prepare(steamDB)
             try refuses("address database") { _ = try M.load(resources: sample.resources, forGame: actual) }

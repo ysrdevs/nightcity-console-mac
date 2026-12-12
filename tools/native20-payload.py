@@ -231,13 +231,19 @@ def verify_bundle(resources):
     gog = verify(secondary, storefront='gog')
     if steam['gameVersion'] != gog['gameVersion']:
         raise ValueError('The two runtime profiles must target the same game version')
+    if not all(profile.get('requiresPreparedPackages') is True for profile in (steam, gog)):
+        raise ValueError('Both profiles must support prepared packages')
     # Keep the same tested mod inventory. Store-specific binaries live in
     # different roots, while the application supplies one set of import tools.
     by_name = lambda profile: {f['path']: f['sha256'] for f in profile['files']}
     primary, other = by_name(steam), by_name(gog)
     if primary.keys() != other.keys():
         raise ValueError('Different Steam and GOG file sets')
-    for name in ('red4ext/RED4ext.dylib', 'red4ext/plugins/NightCityRuntime/NightCityRuntime.dylib'):
+    for plugin in ('ArchiveXL', 'TweakXL', 'Codeware', 'ModSettings', 'input_loader'):
+        if f'red4ext/plugins/{plugin}/{plugin}.dylib' not in other:
+            raise ValueError('Missing framework in dual player package: ' + plugin)
+    for name in ('red4ext/RED4ext.dylib', 'red4ext/plugins/NightCityRuntime/NightCityRuntime.dylib',
+                 'red4ext/bin/x64/cyberpunk2077_addresses.json'):
         if primary[name] == other[name]:
             raise ValueError('Store-specific binary duplicated across profiles: ' + name)
     for name, sha in primary.items():

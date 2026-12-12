@@ -53,7 +53,7 @@ class PayloadTests(unittest.TestCase):
     def write_manifest(self):
         (self.root / 'manifest.json').write_text(json.dumps(self.manifest))
 
-    def make_dual_fixture(self):
+    def make_dual_fixture(self, omit=None, prepared=True):
         secondary = self.resources / 'native20-gog'
         shutil.copytree(self.root / "payload", secondary / "payload")
         for store, root in [('steam', self.root), ('gog', secondary)]:
@@ -67,6 +67,17 @@ class PayloadTests(unittest.TestCase):
                     item['sha256'] = P.digest(path)
             image, text = P.STORE_IMAGES[store]
             profile['gameVersion'] = '2.5.1'
+            profile['requiresPreparedPackages'] = prepared
+            for plugin in ('ArchiveXL', 'TweakXL', 'Codeware', 'ModSettings', 'input_loader'):
+                if plugin == omit:
+                    continue
+                key = f'red4ext/plugins/{plugin}/{plugin}.dylib'
+                file = root / 'payload' / key
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b'\xcf\xfa\xed\xfe' + plugin.encode())
+                profile['files'].append({'path': key, 'mode': 0o755, 'sha256': P.digest(file)})
+                if key in profile['retiredFiles']:
+                    profile['previousFiles'][key] = profile['retiredFiles'].pop(key)
             profile['executable'] = {'uuid': image, 'textSHA256': text,
                                      'relativePath': 'Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077'}
             name = 'red4ext/bin/x64/cyberpunk2077_addresses.json'
@@ -78,6 +89,16 @@ class PayloadTests(unittest.TestCase):
             profile['previousFiles'][name] = profile['retiredFiles'].pop(name)
             (root / 'manifest.json').write_text(json.dumps(profile))
         return secondary
+
+    def test_dual_profile_blocks_partial_frameworks(self):
+        self.make_dual_fixture(omit="Codeware")
+        with self.assertRaisesRegex(ValueError, 'Missing framework'):
+            P.verify_bundle(self.resources)
+
+    def test_dual_profile_blocks_missing_package_support(self):
+        self.make_dual_fixture(prepared=False)
+        with self.assertRaisesRegex(ValueError, 'prepared packages'):
+            P.verify_bundle(self.resources)
 
     def test_dual_profile_staging_signing_and_cross_store_refusal(self):
         other = self.make_dual_fixture()

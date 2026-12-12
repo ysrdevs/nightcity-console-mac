@@ -133,6 +133,29 @@ struct NativeRuntimeManifest: Codable {
         return (manifest, NativeRuntimeFiles.hash(data))
     }
 
+    // A standalone reader test can use a deliberately small payload. The
+    // player launcher must ship the complete mod stack for both storefronts.
+    func validateGOGPair(steam: Self) throws {
+        try NativeRuntimeFiles.require(storeBundleID == Self.gogBundleID &&
+            steam.storeBundleID == Self.steamBundleID && steam.gameVersion == gameVersion &&
+            requiresPreparedPackages && steam.requiresPreparedPackages,
+            "Install requires matching Steam and GOG 2.5.1 player profiles.")
+        let primary = Dictionary(uniqueKeysWithValues: steam.files.map { ($0.path, $0.sha256) })
+        let selected = Dictionary(uniqueKeysWithValues: files.map { ($0.path, $0.sha256) })
+        let required = ["ArchiveXL", "TweakXL", "Codeware", "ModSettings", "input_loader"]
+            .map { "red4ext/plugins/\($0)/\($0).dylib" }
+        try NativeRuntimeFiles.require(primary.keys == selected.keys && Set(required).isSubset(of: selected.keys),
+            "Incomplete GOG package. Both profiles must contain the same framework and script files.")
+        for name in ["red4ext/RED4ext.dylib", Self.runtimePath, Self.databasePath] {
+            try NativeRuntimeFiles.require(primary[name] != selected[name],
+                "The GOG package duplicates a Steam component at \(name).")
+        }
+        for name in primary.keys where name.hasSuffix(".reds") {
+            try NativeRuntimeFiles.require(primary[name] == selected[name],
+                "The Steam and GOG script packages differ at \(name).")
+        }
+    }
+
     func validate() throws {
         try NativeRuntimeFiles.require(schema == 1 && backend == "native2.5" && Self.isNativeVersion(gameVersion), "Unsupported native runtime manifest.")
         try NativeRuntimeFiles.require(executable.relativePath == "Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077" && UUID(uuidString: executable.uuid) != nil && NativeRuntimeFiles.digest(executable.textSHA256), "Invalid native game identity.")

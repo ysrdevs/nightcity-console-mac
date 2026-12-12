@@ -96,7 +96,7 @@ final class Model: ObservableObject {
         guard !gameIsRunning else { status = "Quit Cyberpunk 2077 before installing or removing mods."; return false }
         guard gameFound else { status = "Game not found."; return false }
         // The game may have updated while an install or mod preview was open.
-        refreshGameCompatibility()
+        refreshGameCompatibility(forAction: true)
         if let gameCompatibilityError { status = gameCompatibilityError; return false }
         return true
     }
@@ -111,7 +111,7 @@ final class Model: ObservableObject {
 
     func installOptionalMods(ids: Set<String>) {
         guard canChangeGameFiles() else { return }
-        guard native25Active, installed else { status = "Install the matching Steam 2.5 runtime before adding optional packs."; return }
+        guard native25Active, installed else { status = "Install the matching native 2.5 runtime before adding optional packs."; return }
         guard !ids.isEmpty else { status = "Select at least one optional mod."; return }
         do {
             let catalog = try OptionalModCatalog.load(resources: Bundle.main.resourceURL)
@@ -289,7 +289,7 @@ final class Model: ObservableObject {
         refresh()
     }
 
-    private func refreshGameCompatibility() {
+    private func refreshGameCompatibility(forAction: Bool = false) {
         let request = UUID()
         gameInspectionID = request
         gameVersion = nil
@@ -302,19 +302,43 @@ final class Model: ObservableObject {
         catch { gameCompatibilityError = error.localizedDescription; return }
         gameVersion = info.CFBundleShortVersionString
         if info.CFBundleIdentifier == NativeRuntimeManifest.gogBundleID {
-            // Remain blocked throughout the read-only check, including on the
-            // legacy path. Never pass this folder to the Steam installer.
+            guard let resources = Bundle.main.resourceURL else { gameCompatibilityError = "Bundle resources missing."; return }
+            let inspect = {
+                let current = try NativeRuntimeInstallation.gogPlayerReceipt(gameRoot: root, resources: resources)
+                _ = try NativeModPackages.configuration(resources)
+                return current
+            }
+            // Clicks must complete their preflight before the caller inspects
+            // the result. Starting another asynchronous refresh here would
+            // permanently refuse Install, Play and every mod transaction.
+            if forAction {
+                do { installed = try inspect() }
+                catch { gameCompatibilityError = error.localizedDescription }
+                return
+            }
             gameCompatibilityError = "Checking the GOG installation…"
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let reason: String
-                do { reason = try GOGInstallation.mac251.inspect(root: root).blockedReason }
-                catch { reason = error.localizedDescription }
+                let result = Result { try inspect() }
                 DispatchQueue.main.async { [weak self] in
-                    guard let self, self.gameInspectionID == request else { return }
-                    self.gameCompatibilityError = reason
-                    self.status = reason
+                    guard let self, self.gameInspectionID == request, URL(fileURLWithPath: self.gamePath).standardizedFileURL == root.standardizedFileURL else { return }
+                    let checking = self.status == self.gameCompatibilityError
+                    switch result {
+                    case .success(let current):
+                        self.gameCompatibilityError = nil
+                        self.installed = current
+                        if checking {
+                            self.status = "GOG 2.5.1" + (current ? " · NightCity Console installed" : " · Click Install to continue.")
+                        }
+                    case .failure(let error):
+                        self.gameCompatibilityError = error.localizedDescription
+                        self.status = error.localizedDescription
+                    }
                 }
             }
+            return
+        }
+        guard info.CFBundleIdentifier == NativeRuntimeManifest.steamBundleID else {
+            gameCompatibilityError = "Unsupported game edition. Select a macOS Steam or GOG installation."
             return
         }
         if nativeRuntime25 {
@@ -795,7 +819,7 @@ final class Model: ObservableObject {
         guard !gameIsRunning else { status = "Cyberpunk 2077 is already running."; return }
         guard gameFound else { status = "Game not found."; return }
         guard !busy else { status = "Please wait for the current operation to finish."; return }
-        refreshGameCompatibility()
+        refreshGameCompatibility(forAction: true)
         if let gameCompatibilityError { status = gameCompatibilityError; return }
         if nativeRuntime25 { playNativeRuntime(); return }
         guard gameVersion == "2.3.1" else { status = "This game version is unsupported; launch was stopped."; return }
@@ -1421,8 +1445,6 @@ struct ContentView: View {
 
     private var changesDisabled: Bool { m.busy || m.gameIsRunning || resolvingDrop || m.importPreview != nil || m.nativeModPreview != nil }
 
-    // Native profiles verify storefront metadata, including moved Steam folders.
-    var nonSteam: Bool { m.gameFound && !m.nativeRuntime25 && !m.gamePath.contains("steamapps") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1466,12 +1488,6 @@ struct ContentView: View {
                     Button("Browse…") { browse() }
                         .disabled(changesDisabled)
                 }
-            }
-
-            if nonSteam {
-                Label("Only the Steam version is supported right now. GOG support is in progress.",
-                      systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundColor(.orange)
             }
 
             HStack(spacing: 12) {
@@ -1531,7 +1547,7 @@ struct ContentView: View {
                 Link("♥ Support", destination: URL(string: Const.supportURL)!)
                 .fixedSize()
             }
-            Text("Steam version only for now · GOG support in progress").font(.caption2).foregroundColor(.secondary)
+            Text("Install requires a matching game version and storefront.").font(.caption2).foregroundColor(.secondary)
             Text("Single-player only · back up your saves").font(.caption2).foregroundColor(.secondary)
         }
         .padding(22)

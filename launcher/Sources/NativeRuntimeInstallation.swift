@@ -13,7 +13,25 @@ enum NativeRuntimeInstallation {
     // UI status only. Play always performs full image and payload validation.
     static func matchingReceipt(gameRoot: URL, resources: URL) throws -> Bool {
         let (_, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
+        return try matchesReceipt(gameRoot: gameRoot, digest: digest)
+    }
+
+    private static func matchesReceipt(gameRoot: URL, digest: String) throws -> Bool {
         return try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, pendingPath), maximum: 2 * 1024 * 1024) == nil && receipt(gameRoot)?.manifestSHA256 == digest
+    }
+
+    // Revalidate at each action. A folder can have been changed by Galaxy
+    // since the chooser ran, even when the receipt is still present.
+    static func gogPlayerReceipt(gameRoot: URL, resources: URL) throws -> Bool {
+        let profile = try NativeRuntimeFiles.checked(resources, NativeRuntimeManifest.gogManifestRelative)
+        guard FileManager.default.fileExists(atPath: profile.path) else {
+            let edition = try GOGInstallation.mac251.inspect(root: gameRoot)
+            throw NativeRuntimeError(message: edition.blockedReason)
+        }
+        let (selected, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
+        let (steam, _) = try NativeRuntimeManifest.load(resources: resources)
+        try selected.validateGOGPair(steam: steam)
+        return try matchesReceipt(gameRoot: gameRoot, digest: digest)
     }
 
     static func current(gameRoot: URL, resources: URL) throws -> Bool {
