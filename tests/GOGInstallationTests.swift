@@ -153,9 +153,77 @@ extension NativeRuntimeTests {
         try check(!fixture.current() && snapshot().isEmpty && fixture.read(Install.receiptPath) == nil)
         try check(fixture.read(Install.pendingPath) == nil && fixture.read(userFile) == Data("player file".utf8))
         try check(stock.inspect(root: root) == edition)
+        if ProcessInfo.processInfo.environment["NCC_TEST_GOG_SIGNING_COPY"] == "1" {
+            try verifyGOGSigningCopy(fixture, copyStock: copyStock)
+        }
         try fm.removeItem(at: fixture.root)
         try check(!fm.fileExists(atPath: fixture.root.path))
         print("GOG \(edition.rawValue) transaction passed with stock identity inputs, sparse archives and inert payload.")
+    }
+
+    // Additional opt-in. Reuses the GOG transaction's disposable root,
+    // catalog and sparse archives. Only copied bytes can reach codesign.
+    private static func verifyGOGSigningCopy(_ fixture: Fixture, copyStock: (String) throws -> Void) throws {
+        typealias Files = NativeRuntimeFiles
+        let root = fixture.game
+        let app = try Files.checked(root, "Cyberpunk2077.app")
+        let main = try Files.checked(root, GOGInstallation.binary)
+        let paths = ["CodeResources", "Frameworks/libBink2MacArm64.dylib", "Frameworks/libGalaxy.dylib",
+                     "Frameworks/libGameServicesGOG.dylib", "Frameworks/libREDGalaxy64.dylib", "Info.plist",
+                     "MacOS/Cyberpunk2077", "PkgInfo", "Resources/AppIcon.icns", "Resources/Assets.car",
+                     "_CodeSignature/CodeResources", "embedded.provisionprofile"].map { "Cyberpunk2077.app/Contents/" + $0 }
+        for path in paths where !FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path) {
+            try copyStock(path)
+        }
+        func hashes() throws -> [String: String] {
+            var result = [String: String]()
+            for path in paths {
+                guard let data = try Files.read(Files.checked(root, path)) else {
+                    throw NativeRuntimeError(message: "Missing GOG signing fixture input: \(path)")
+                }
+                result[path] = Files.hash(data)
+            }
+            return result
+        }
+        func prepare() throws {
+            try NativeRuntimeLaunch.ensureEntitlements(gameRoot: root, resources: fixture.resources, inherited: [:])
+        }
+        func codesign(_ arguments: [String]) throws {
+            _ = try NativeRuntimeCommand.run(URL(fileURLWithPath: "/usr/bin/codesign"), arguments: arguments,
+                                              environment: [:], timeout: 60)
+        }
+        let verify = ["--verify", "--deep", "--strict", app.path]
+        try codesign(verify)
+        let before = try hashes()
+        try prepare()
+        try codesign(verify)
+        let after = try hashes()
+        try check(paths.filter { before[$0] != after[$0] } == [GOGInstallation.binary])
+        try prepare()
+        try check(hashes() == after)
+
+        let icon = "Cyberpunk2077.app/Contents/Resources/AppIcon.icns"
+        try fixture.write(icon, "broken seal")
+        try refuses("Verify / Repair in GOG Galaxy") { try prepare() }
+        try check(fixture.read(icon) == Data("broken seal".utf8))
+        try copyStock(icon)
+        try check(hashes() == after)
+
+        // A valid seal and the expected key names are insufficient.
+        let expected = ["allow-dyld-environment-variables", "allow-jit", "allow-unsigned-executable-memory",
+                        "disable-executable-page-protection", "disable-library-validation"]
+        let plist = fixture.root.appendingPathComponent("wrong-entitlements.plist")
+        for (key, value) in [("com.apple.security.cs.allow-jit", false), ("com.apple.developer.sustained-execution", true)] {
+            var entries = Dictionary(uniqueKeysWithValues: expected.map { ("com.apple.security.cs." + $0, true) })
+            entries[key] = value
+            try Files.write(PropertyListSerialization.data(fromPropertyList: entries, format: .xml, options: 0), to: plist)
+            try codesign(["-f", "-s", "-", "--entitlements", plist.path, main.path])
+            try codesign(verify)
+            let changed = try hashes()
+            try refuses("unexpected signing flags or entitlements") { try prepare() }
+            try check(hashes() == changed)
+        }
+        print("GOG copy passed signing, idempotency, broken-seal and wrong-entitlement checks.")
     }
 
     static func verifyLaunchRoute(_ parent: URL) throws {

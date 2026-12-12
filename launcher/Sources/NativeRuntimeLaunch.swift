@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import Security
 
 // Package selection is supplied by the reviewed importer integration. Until
 // installed, a payload that requires it must refuse, never silently omit mods.
@@ -191,22 +192,82 @@ enum NativeRuntimeLaunch {
         let cache = try NativeRuntimeFiles.checked(gameRoot, NativeRuntimeManifest.cachePath)
         return Plan(binding: binding, executable: try NativeRuntimeFiles.checked(gameRoot, manifest.executable.relativePath), arguments: ["-scriptsBlobPath=\(cache.path)"], environment: environment, cache: cache)
     }
+
+    private static let requiredEntitlements = [
+        "com.apple.security.cs.allow-dyld-environment-variables": true,
+        "com.apple.security.cs.allow-jit": true,
+        "com.apple.security.cs.allow-unsigned-executable-memory": true,
+        "com.apple.security.cs.disable-executable-page-protection": true,
+        "com.apple.security.cs.disable-library-validation": true
+    ]
+
+    private enum GOGSignature { case stock, prepared }
+
+    // Verify the entire app, then inspect the executable's actual signed
+    // values. A valid seal alone also accepts false or restricted entitlements.
+    private static func verifyGOGSignature(app: URL, executable: URL, tool: URL,
+                                           environment: [String: String]) throws -> GOGSignature {
+        _ = try NativeRuntimeCommand.run(tool, arguments: ["--verify", "--deep", "--strict", app.path],
+                                         environment: environment, timeout: 60)
+        var code: SecStaticCode?, information: CFDictionary?
+        guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
+              SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
+              let info = information as? [String: Any],
+              info[kSecCodeInfoIdentifier as String] as? String == NativeRuntimeManifest.gogBundleID,
+              let main = info[kSecCodeInfoMainExecutable as String] as? URL,
+              main.standardizedFileURL.path == executable.standardizedFileURL.path,
+              let flags = info[kSecCodeInfoFlags as String] as? UInt32 else {
+            throw NativeRuntimeError(message: "The signed executable does not match the selected GOG app.")
+        }
+        if flags == SecCodeSignatureFlags.runtime.rawValue,
+           info[kSecCodeInfoTeamIdentifier as String] as? String == "PL47UP47QQ" {
+            return .stock
+        }
+        guard flags == SecCodeSignatureFlags.adhoc.rawValue,
+              let values = info[kSecCodeInfoEntitlementsDict as String] as? [String: Any],
+              values.count == requiredEntitlements.count,
+              requiredEntitlements.keys.allSatisfy({ key in
+                  guard let value = values[key] as? NSNumber else { return false }
+                  return CFGetTypeID(value) == CFBooleanGetTypeID() && value.boolValue
+              }) else {
+            throw NativeRuntimeError(message: "The GOG app has unexpected signing flags or entitlements.")
+        }
+        return .prepared
+    }
+
     static func ensureEntitlements(gameRoot: URL, resources: URL, inherited: [String: String]) throws {
         let (manifest, _) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
         let environment = try cleanEnvironment(inherited)
         try NativeRuntimeSidecars.removeRecognized(gameRoot: gameRoot, relativeRoots: ["Cyberpunk2077.app"])
         let executable = try NativeRuntimeFiles.checked(gameRoot, "Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077")
         let tool = URL(fileURLWithPath: "/usr/bin/codesign")
+        func sign() throws {
+            let data = try PropertyListSerialization.data(fromPropertyList: requiredEntitlements, format: .xml, options: 0)
+            let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-native-entitlements-" + UUID().uuidString + ".plist")
+            defer { try? FileManager.default.removeItem(at: temporary) }
+            try NativeRuntimeFiles.write(data, to: temporary)
+            try manifest.verifyGame(root: gameRoot)
+            _ = try NativeRuntimeCommand.run(tool, arguments: ["-f", "-s", "-", "--entitlements", temporary.path, executable.path], environment: environment, timeout: 60)
+        }
+        if manifest.storeBundleID == NativeRuntimeManifest.gogBundleID {
+            do {
+                let app = try NativeRuntimeFiles.checked(gameRoot, "Cyberpunk2077.app")
+                func inspect() throws -> GOGSignature {
+                    try verifyGOGSignature(app: app, executable: executable, tool: tool, environment: environment)
+                }
+                if try inspect() == .prepared { return }
+                try sign()
+                try manifest.verifyGame(root: gameRoot)
+                try NativeRuntimeFiles.require(try inspect() == .prepared, "The new GOG signature was not applied.")
+            } catch {
+                throw NativeRuntimeError(message: "GOG game signature check failed. Quit the game, run Verify / Repair in GOG Galaxy, then reinstall NightCity Console. \(error.localizedDescription)")
+            }
+            return
+        }
         let existing = try NativeRuntimeCommand.run(tool, arguments: ["-d", "--entitlements", ":-", executable.path], environment: environment, timeout: 30)
         let text = String(decoding: existing, as: UTF8.self)
         if text.contains("allow-jit") && text.contains("allow-dyld-environment-variables") && text.contains("disable-library-validation") { return }
-        let keys = ["com.apple.security.cs.allow-dyld-environment-variables", "com.apple.security.cs.allow-jit", "com.apple.security.cs.allow-unsigned-executable-memory", "com.apple.security.cs.disable-executable-page-protection", "com.apple.security.cs.disable-library-validation"]
-        let data = try PropertyListSerialization.data(fromPropertyList: Dictionary(uniqueKeysWithValues: keys.map { ($0, true) }), format: .xml, options: 0)
-        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-native-entitlements-" + UUID().uuidString + ".plist")
-        defer { try? FileManager.default.removeItem(at: temporary) }
-        try NativeRuntimeFiles.write(data, to: temporary)
-        try manifest.verifyGame(root: gameRoot)
-        _ = try NativeRuntimeCommand.run(tool, arguments: ["-f", "-s", "-", "--entitlements", temporary.path, executable.path], environment: environment, timeout: 60)
+        try sign()
     }
 
     static func stagePluginScripts(gameRoot: URL, inherited: [String: String]) throws -> [String] {
