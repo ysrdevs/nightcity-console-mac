@@ -87,6 +87,30 @@ struct GOGInstallation {
         return steam
     }
 
+    // An empty ep1 directory alone does not indicate an installed expansion.
+    // Stop at the first entry, including incomplete downloads. A linked or
+    // unreadable directory must never count as an empty base-game install.
+    private static func hasExpansionContent(_ root: URL) throws -> Bool {
+        let folder = try Files.checked(root, "archive/Mac/ep1")
+        let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        if fd < 0 && errno == ENOENT { return false }
+        let failure = "Cannot inspect GOG Phantom Liberty content at archive/Mac/ep1."
+        try Files.require(fd >= 0, failure)
+        guard let directory = fdopendir(fd) else { close(fd); throw NativeRuntimeError(message: failure) }
+        defer { closedir(directory) }
+        while true {
+            errno = 0
+            guard let entry = readdir(directory) else {
+                try Files.require(errno == 0, failure)
+                return false
+            }
+            let name = withUnsafePointer(to: &entry.pointee.d_name) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) { String(cString: $0) }
+            }
+            if name != "." && name != ".." { return true }
+        }
+    }
+
     func inspect(root: URL) throws -> Edition {
         let game = try Manifest.gameInfo(root: root)
         try Files.require(game.CFBundleIdentifier == Manifest.gogBundleID,
@@ -116,7 +140,8 @@ struct GOGInstallation {
         }
         try product(Manifest.galaxyBase, catalog: baseCatalog)
         let dlc = Manifest.galaxyCatalog(Manifest.galaxyExpansion)
-        let expansion = try [dlc + ".info", dlc + ".hashdb", Self.expansionDB, "archive/Mac/ep1"].contains(where: exists)
+        let expansion = try [dlc + ".info", dlc + ".hashdb", Self.expansionDB].contains(where: exists)
+            || Self.hasExpansionContent(root)
         if expansion { try product(Manifest.galaxyExpansion, catalog: expansionCatalog) }
 
         let actual = try Manifest.imageIdentity(at: Files.checked(root, Self.binary))

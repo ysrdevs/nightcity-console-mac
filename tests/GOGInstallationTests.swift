@@ -52,10 +52,13 @@ extension NativeRuntimeTests {
         }
         try sparse(stock.baseArchives)
         try check(stock.inspect(root: root) == .base)
+        try fm.createDirectory(at: root.appendingPathComponent("archive/Mac/ep1"), withIntermediateDirectories: true)
+        try check(stock.inspect(root: root) == .base)
         if edition == .expansion {
+            try copyStock(GOG.dlcMarker)
+            try refuses("Phantom Liberty catalog") { _ = try stock.inspect(root: root) }
             try copyCatalog(M.galaxyExpansion)
             try copyStock(GOG.expansionDB)
-            try copyStock(GOG.dlcMarker)
             try sparse(stock.expansionArchives)
         }
         try check(stock.inspect(root: root) == edition)
@@ -372,10 +375,21 @@ extension NativeRuntimeTests {
         try refuses("Steam and GOG") { try fixture.install() }
         try fixture.writeInfo("2.5.1", bundleID: Manifest.gogBundleID)
 
-        for path in [dlc + ".hashdb", dlc + ".info", GOG.expansionDB] {
+        let ep1 = "archive/Mac/ep1"
+        let archiveDirectory = root.appendingPathComponent(ep1)
+        try fm.createSymbolicLink(at: archiveDirectory, withDestinationURL: root.appendingPathComponent("archive/Mac/content"))
+        try refusesGOG("Linked runtime path")
+        try remove(ep1)
+        try fixture.write(ep1, "not a directory")
+        try refusesGOG("Cannot inspect GOG Phantom Liberty content")
+        try remove(ep1)
+        try fm.createDirectory(at: archiveDirectory, withIntermediateDirectories: true)
+        try check(inspect() == .base)
+        for path in [dlc + ".hashdb", dlc + ".info", GOG.expansionDB, ep1 + "/dlc.archive", ep1 + "/lang_en_voice.archive"] {
             try fixture.write(path, "partial")
             try refusesGOG("Phantom Liberty catalog")
             try remove(path)
+            try check(inspect() == .base)
         }
         try fixture.write(GOG.dlcMarker, marker)
         try refusesGOG("Phantom Liberty catalog")
