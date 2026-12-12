@@ -117,6 +117,8 @@ enum NativeRuntimeLaunch {
     enum Storefront {
         case steam, gog
 
+        var label: String { self == .gog ? "GOG" : "Steam" }
+
         init(payload: String, game: String) throws {
             guard payload == game else { throw NativeRuntimeError(message: "The selected game and runtime storefronts differ.") }
             switch game {
@@ -201,26 +203,30 @@ enum NativeRuntimeLaunch {
         "com.apple.security.cs.disable-library-validation": true
     ]
 
-    private enum GOGSignature { case stock, prepared }
+    enum GameSignature { case stock, prepared }
 
     // Verify the entire app, then inspect the executable's actual signed
     // values. A valid seal alone also accepts false or restricted entitlements.
-    private static func verifyGOGSignature(app: URL, executable: URL, tool: URL,
-                                           environment: [String: String]) throws -> GOGSignature {
+    private static func verifyGameSignature(app: URL, executable: URL, tool: URL,
+                                            environment: [String: String], store: Storefront) throws -> GameSignature {
+        let bundleID = store == .gog ? NativeRuntimeManifest.gogBundleID : NativeRuntimeManifest.steamBundleID
         _ = try NativeRuntimeCommand.run(tool, arguments: ["--verify", "--deep", "--strict", app.path],
                                          environment: environment, timeout: 60)
         var code: SecStaticCode?, information: CFDictionary?
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
               SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
               let info = information as? [String: Any],
-              info[kSecCodeInfoIdentifier as String] as? String == NativeRuntimeManifest.gogBundleID,
+              info[kSecCodeInfoIdentifier as String] as? String == bundleID,
               let main = info[kSecCodeInfoMainExecutable as String] as? URL,
               main.standardizedFileURL.path == executable.standardizedFileURL.path,
               let flags = info[kSecCodeInfoFlags as String] as? UInt32 else {
-            throw NativeRuntimeError(message: "The signed executable does not match the selected GOG app.")
+            throw NativeRuntimeError(message: "The signed executable does not match the selected \(store.label) app.")
         }
-        if flags == SecCodeSignatureFlags.runtime.rawValue,
-           info[kSecCodeInfoTeamIdentifier as String] as? String == "PL47UP47QQ" {
+        // A publisher-signed Steam build can carry other signing flags.
+        // Keep the exact stock flag check for the reviewed Galaxy catalogs.
+        let stockFlags = store == .gog ? flags == SecCodeSignatureFlags.runtime.rawValue
+                                       : flags & SecCodeSignatureFlags.adhoc.rawValue == 0
+        if stockFlags, info[kSecCodeInfoTeamIdentifier as String] as? String == "PL47UP47QQ" {
             return .stock
         }
         guard flags == SecCodeSignatureFlags.adhoc.rawValue,
@@ -230,9 +236,18 @@ enum NativeRuntimeLaunch {
                   guard let value = values[key] as? NSNumber else { return false }
                   return CFGetTypeID(value) == CFBooleanGetTypeID() && value.boolValue
               }) else {
-            throw NativeRuntimeError(message: "The GOG app has unexpected signing flags or entitlements.")
+            throw NativeRuntimeError(message: "The \(store.label) app has unexpected signing flags or entitlements.")
         }
         return .prepared
+    }
+
+    // Reopen the signed app after preparation. A successful tool exit alone
+    // does not establish that the new signature and entitlements took effect.
+    static func prepareSignature(store: Storefront, inspect: () throws -> GameSignature,
+                                 signAndVerifyImage: () throws -> Void) throws {
+        if try inspect() == .prepared { return }
+        try signAndVerifyImage()
+        try NativeRuntimeFiles.require(try inspect() == .prepared, "The new \(store.label) signature was not applied.")
     }
 
     static func ensureEntitlements(gameRoot: URL, resources: URL, inherited: [String: String]) throws {
@@ -249,21 +264,26 @@ enum NativeRuntimeLaunch {
             try manifest.verifyGame(root: gameRoot)
             _ = try NativeRuntimeCommand.run(tool, arguments: ["-f", "-s", "-", "--entitlements", temporary.path, executable.path], environment: environment, timeout: 60)
         }
-        if manifest.storeBundleID == NativeRuntimeManifest.gogBundleID {
+        if manifest.gameVersion == "2.5.1" {
+            let store: Storefront = manifest.storeBundleID == NativeRuntimeManifest.gogBundleID ? .gog : .steam
             do {
                 let app = try NativeRuntimeFiles.checked(gameRoot, "Cyberpunk2077.app")
-                func inspect() throws -> GOGSignature {
-                    try verifyGOGSignature(app: app, executable: executable, tool: tool, environment: environment)
-                }
-                if try inspect() == .prepared { return }
-                try sign()
-                try manifest.verifyGame(root: gameRoot)
-                try NativeRuntimeFiles.require(try inspect() == .prepared, "The new GOG signature was not applied.")
+                try prepareSignature(store: store, inspect: {
+                    try verifyGameSignature(app: app, executable: executable, tool: tool,
+                                            environment: environment, store: store)
+                }, signAndVerifyImage: {
+                    try sign()
+                    try manifest.verifyGame(root: gameRoot)
+                })
             } catch {
+                if store == .steam {
+                    throw NativeRuntimeError(message: "Steam game signature check failed. Quit the game, verify the integrity of game files in Steam, then reinstall NightCity Console. \(error.localizedDescription)")
+                }
                 throw NativeRuntimeError(message: "GOG game signature check failed. Quit the game, run Verify / Repair in GOG Galaxy, then reinstall NightCity Console. \(error.localizedDescription)")
             }
             return
         }
+        // Preserve the existing Steam 2.5.0 preparation path.
         let existing = try NativeRuntimeCommand.run(tool, arguments: ["-d", "--entitlements", ":-", executable.path], environment: environment, timeout: 30)
         let text = String(decoding: existing, as: UTF8.self)
         if text.contains("allow-jit") && text.contains("allow-dyld-environment-variables") && text.contains("disable-library-validation") { return }

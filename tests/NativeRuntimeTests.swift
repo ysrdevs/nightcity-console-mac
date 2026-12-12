@@ -32,10 +32,10 @@ import Darwin
     struct Fixture {
         let root: URL, game: URL, resources: URL
         var manifest: NativeRuntimeManifest
-        init(_ parent: URL, _ name: String, version: String = "2.5.0", databaseVersion: String? = nil, databaseUUID: String? = nil, rows: [[String: Any]]? = nil, includeChecker: Bool = false) throws {
+        init(_ parent: URL, _ name: String, version: String = "2.5.0", databaseVersion: String? = nil, databaseUUID: String? = nil, rows: [[String: Any]]? = nil, includeChecker: Bool = false, executable: Data? = nil) throws {
             root = parent.appendingPathComponent(name); game = root.appendingPathComponent("game"); resources = root.appendingPathComponent("resources")
-            var binary = NativeRuntimeTests.image()
-            if version == "2.5.1" { binary[40] ^= 1; binary[257] ^= 1 }
+            var binary = executable ?? NativeRuntimeTests.image()
+            if version == "2.5.1" && executable == nil { binary[40] ^= 1; binary[257] ^= 1 }
             let identity = try NativeRuntimeManifest.imageIdentity(binary)
             try NativeRuntimeFiles.write(binary, to: game.appendingPathComponent("Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077"))
             var files: [NativeRuntimeManifest.File] = []
@@ -84,6 +84,78 @@ import Darwin
             try save()
         }
     }
+    static func verifySteamSignature(_ parent: URL) throws {
+        typealias Launch = NativeRuntimeLaunch
+        // Model a stock signature without depending on a Developer ID or game.
+        var state = Launch.GameSignature.stock
+        var inspections = 0, preparations = 0
+        func inspect() -> Launch.GameSignature { inspections += 1; return state }
+        try Launch.prepareSignature(store: .steam, inspect: inspect) { preparations += 1; state = .prepared }
+        try check(inspections == 2 && preparations == 1)
+        try Launch.prepareSignature(store: .steam, inspect: inspect) { preparations += 1 }
+        try check(inspections == 3 && preparations == 1)
+        try refuses("new Steam signature was not applied") {
+            try Launch.prepareSignature(store: .steam, inspect: { .stock }) {}
+        }
+
+        // Use a disposable copy of this arm64 test executable as the Mach-O.
+        // Nothing in the synthetic bundle is executed or installed.
+        let image = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[0]))
+        let fixture = try Fixture(parent, "Steam signing", version: "2.5.1", executable: image)
+        let app = fixture.game.appendingPathComponent("Cyberpunk2077.app")
+        let main = fixture.game.appendingPathComponent(fixture.manifest.executable.relativePath)
+        let info = ["CFBundleIdentifier": NativeRuntimeManifest.steamBundleID, "CFBundleExecutable": "Cyberpunk2077",
+                    "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "2.5.1", "CFBundleVersion": "5832355"]
+        let resource = "Cyberpunk2077.app/Contents/Resources/fixture.txt"
+        try NativeRuntimeFiles.write(PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0),
+                                     to: app.appendingPathComponent("Contents/Info.plist"))
+        try fixture.write(resource, "sealed")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: main.path)
+        let keys = ["allow-dyld-environment-variables", "allow-jit", "allow-unsigned-executable-memory",
+                    "disable-executable-page-protection", "disable-library-validation"].map { "com.apple.security.cs." + $0 }
+        let valid: [String: Any] = Dictionary(uniqueKeysWithValues: keys.map { ($0, true) })
+        func seal(_ values: [String: Any], identifier: String = NativeRuntimeManifest.steamBundleID) throws {
+            let plist = fixture.root.appendingPathComponent("fixture.plist")
+            try NativeRuntimeFiles.write(PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0), to: plist)
+            _ = try NativeRuntimeCommand.run(URL(fileURLWithPath: "/usr/bin/codesign"),
+                arguments: ["--force", "--sign", "-", "--timestamp=none", "--identifier", identifier,
+                            "--entitlements", plist.path, app.path],
+                environment: [:], timeout: 30)
+        }
+        func prepare() throws {
+            try Launch.ensureEntitlements(gameRoot: fixture.game, resources: fixture.resources, inherited: [:])
+        }
+        try seal(valid)
+        let intact = try Data(contentsOf: main)
+        try prepare()
+        try prepare()
+        try check(Data(contentsOf: main) == intact)
+        try fixture.write(resource, "broken seal")
+        try refuses("verify the integrity of game files in Steam", prepare)
+        try check(Data(contentsOf: main) == intact)
+        try seal(valid, identifier: "test.unrelated")
+        try refuses("does not match the selected Steam app", prepare)
+
+        func reject(_ values: [String: Any]) throws {
+            try seal(values)
+            let before = try Data(contentsOf: main)
+            try refuses("unexpected signing flags or entitlements", prepare)
+            try check(Data(contentsOf: main) == before)
+        }
+        for key in keys {
+            var values = valid
+            values.removeValue(forKey: key)
+            try reject(values)
+            values[key] = false
+            try reject(values)
+        }
+        var wrongType = valid
+        wrongType[keys[0]] = 1
+        try reject(wrongType)
+        wrongType[keys[0]] = "true"
+        try reject(wrongType)
+    }
+
     static func verifyInstallPreflight(_ parent: URL) throws {
         typealias Installer = NativeRuntimeInstallation
         let f = try Fixture(parent, "signing-preflight", version: "2.5.1")
@@ -375,6 +447,7 @@ import Darwin
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: parent) }
         try verifyLaunchTools(parent)
+        try verifySteamSignature(parent)
         try verifyInstallPreflight(parent)
         try verifyImageReads(parent)
         try verifyProfiles(parent)
