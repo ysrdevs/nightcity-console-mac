@@ -229,6 +229,7 @@ final class DiagnosticsCollector {
     private var sampleMetadata: [String: Any] = ["status": "unavailable"]
     private var logIndex: [[String: Any]] = []
     private var omissions: [String] = []
+    private var gameStore = "unknown"
     init(snapshot: DiagnosticsSnapshot, limits: DiagnosticsLimits = DiagnosticsLimits(),
          sampleProvider: @escaping (URL, TimeInterval, Int) -> DiagnosticsProcessSample = {
              DiagnosticsProcessSampler.capture(gameRoot: $0, deadline: $1, maximumBytes: $2)
@@ -303,6 +304,21 @@ final class DiagnosticsCollector {
             "limits": ["text_bytes_per_file": limits.textBytes, "total_text_bytes": limits.totalBytes,
                        "thread_sample_bytes": limits.threadSampleBytes, "collection_seconds": limits.seconds,
                        "max_files": limits.files, "recent_days": limits.recentDays]]
+        if hasTime, let root = DiagnosticsDirectory(snapshot.gameRoot),
+           let data = root.read("Cyberpunk2077.app/Contents/Info.plist", maximum: 1024 * 1024, tail: false),
+           let info = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] {
+            switch info["CFBundleIdentifier"] as? String {
+            case "com.cdprojektred.cyberpunk.gog": gameStore = "GOG"
+            case "com.cdprojektred.cyberpunk.steam": gameStore = "Steam"
+            default: break
+            }
+            if let build = info["CFBundleVersion"] as? String, build.utf8.count <= 16,
+               !build.isEmpty, build.utf8.allSatisfy({ (48...57).contains($0) }) {
+                summary["game_build"] = build
+            }
+        }
+        summary["game_store"] = gameStore
+        if gameStore == "GOG" { summary["game_location"] = "GOG library" }
         // Record the real installed bundle independently of any UI/version
         // constant. This catches stale display strings in support reports.
         if hasTime, let app = DiagnosticsDirectory(snapshot.appBundle),
@@ -546,6 +562,13 @@ final class DiagnosticsCollector {
         }
         return entry
     }
+    private func comparisonPath(_ path: String, fallback: String, app: DiagnosticsDirectory?) -> String {
+        // Never compare a GOG installation to the Steam fallback, even if the
+        // app being diagnosed was shipped without the GOG profile.
+        if gameStore == "GOG" { return "native20-gog/payload/" + path }
+        let native = "native20/payload/" + path
+        return app?.information("Contents/Resources/" + native) != nil ? native : fallback
+    }
     private func collectBinaries(_ root: DiagnosticsDirectory) {
         guard hasTime else { return }
         var entries: [[String: Any]] = []
@@ -556,10 +579,9 @@ final class DiagnosticsCollector {
                      "red4ext/plugins/NightCityRuntime/NightCityRuntime.dylib", "red4ext/NightCityFrontend.dylib"]
         for path in paths where hasTime {
             let native = path == "red4ext/RED4ext.dylib" || path.hasPrefix("red4ext/plugins/")
-            let nativePayload = "native20/payload/" + path
             let legacyBundle = path.hasPrefix("engine/tools/") ? URL(fileURLWithPath: path).lastPathComponent :
                 (native && snapshot.native25 ? "native25/" : "") + String(path.dropFirst("red4ext/".count))
-            let bundled = app?.information("Contents/Resources/" + nativePayload) != nil ? nativePayload : legacyBundle
+            let bundled = comparisonPath(path, fallback: legacyBundle, app: app)
             var entry = comparedFile(root, path, bundledPath: bundled, app: app)
             if snapshot.includeSystemInformation { entry["signature"] = Self.signature(root.root.appendingPathComponent(path)) }
             entries.append(entry)
@@ -575,7 +597,8 @@ final class DiagnosticsCollector {
                      ("red4ext/" + (snapshot.native25 ? "bin/x64/" : "") + "cyberpunk2077_addresses.json", prefix + (snapshot.native25 ? "bin/x64/" : "") + "cyberpunk2077_addresses.json")]
         var entries: [[String: Any]] = []
         for (installed, bundled) in paths where hasTime {
-            entries.append(comparedFile(root, installed, bundledPath: bundled, app: app))
+            let selected = comparisonPath(installed, fallback: bundled, app: app)
+            entries.append(comparedFile(root, installed, bundledPath: selected, app: app))
         }
         json("runtime-files.json", entries)
     }

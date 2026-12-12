@@ -488,6 +488,36 @@ struct DiagnosticsCollectorTests {
         print("PASS native launch/preparation excerpts, paired projected exit records, recent-file selection and privacy")
         print("PASS compiler identities, bounded script-cache hashes and contents-free hint readability")
 
+        let gamePlist = "Cyberpunk2077.app/Contents/Info.plist"
+        func writeStore(_ store: String, build: String) throws {
+            let info = ["CFBundleIdentifier": "com.cdprojektred.cyberpunk." + store,
+                        "CFBundleVersion": build, "ignored": "PRIVATE_GAME_METADATA"]
+            let bytes = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            try write(game, gamePlist, String(decoding: bytes, as: UTF8.self))
+        }
+        try writeStore("gog", build: "5832355")
+        let missingGOG = try array(collect(), "native-binaries.json")
+        precondition(missingGOG.allSatisfy { $0["matches_bundled"] == nil })
+        let db = "red4ext/bin/x64/cyberpunk2077_addresses.json"
+        try write(game, db, "fake-gog-db")
+        try write(snapshot.appBundle, "Contents/Resources/native20-gog/payload/" + db, "fake-gog-db")
+        try write(snapshot.appBundle, "Contents/Resources/native20/payload/" + db, "fake-steam-db")
+        try write(snapshot.appBundle, "Contents/Resources/native20-gog/payload/engine/tools/scc", "other")
+        let gog = collect()
+        let gogInfo = try object(gog, "summary.json")
+        precondition(gogInfo["game_store"] as? String == "GOG" && gogInfo["game_build"] as? String == "5832355")
+        let gogFiles = try array(gog, "runtime-files.json")
+        precondition(gogFiles.first { $0["path"] as? String == "<GAME>/" + db }?["matches_bundled"] as? Bool == true)
+        let gogBinaries = try array(gog, "native-binaries.json")
+        precondition(gogBinaries.first { $0["path"] as? String == "<GAME>/engine/tools/scc" }?["matches_bundled"] as? Bool == false)
+        try writeStore("steam", build: "PRIVATE_BUILD")
+        let steam = collect()
+        let steamInfo = try object(steam, "summary.json")
+        precondition(steamInfo["game_store"] as? String == "Steam" && steamInfo["game_build"] == nil)
+        let steamFiles = try array(steam, "runtime-files.json")
+        precondition(steamFiles.first { $0["path"] as? String == "<GAME>/" + db }?["matches_bundled"] as? Bool == false)
+        precondition((steam.entries + gog.entries).allSatisfy { !String(decoding: $0.data, as: UTF8.self).contains("PRIVATE_GAME_METADATA") })
+        print("PASS diagnostics select the matching storefront and omit unrelated game metadata")
         let zip = fixture.appendingPathComponent("report.zip")
         try report.zipData().write(to: zip)
         let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
