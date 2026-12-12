@@ -47,6 +47,13 @@ import Foundation
         try write(Data(("#!/bin/sh\nset -eu\n" + compiler + "\n").utf8), game.appendingPathComponent("engine/tools/scc"), mode: 0o755)
         return (game, resources)
     }
+    // These cache-only fixtures deliberately contain no game executable.
+    // Exercise the compiler independently of the production store selector.
+    static func compileFixture(gameRoot: URL, resources: URL, inherited: [String: String]) throws {
+        let (manifest, _) = try NativeRuntimeManifest.load(resources: resources)
+        try NativeRuntimeLaunch.compileVerifiedScripts(gameRoot: gameRoot, manifest: manifest, inherited: inherited)
+    }
+
     static func main() throws {
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-cache-upgrade-" + UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
@@ -82,33 +89,36 @@ import Foundation
         try refuses("Unknown native script cache") { _ = try NativeScriptCacheUpgrade.vanillaSHA256(for: "2.5.2") }
         let success = "printf 'compiled fixture' > r6/cache/native20/final.redscripts\nprintf 'Output successfully saved\\n'"
         let unchanged = try fixture(parent, name: "unchanged", compiler: success)
-        try NativeRuntimeLaunch.compile(gameRoot: unchanged.0, resources: unchanged.1, inherited: [:])
+        try refuses("Cannot verify the selected game") {
+            try NativeRuntimeLaunch.compile(gameRoot: unchanged.0, resources: unchanged.1, inherited: [:])
+        }
+        try compileFixture(gameRoot: unchanged.0, resources: unchanged.1, inherited: [:])
         try check(try NativeRuntimeFiles.read(unchanged.0.appendingPathComponent("r6/cache/final.redscripts")) == Data("original fixture".utf8), "Normal compilation changed its original")
         let stale = try fixture(parent, name: "stale-backup", compiler: success)
         try write(Data("foreign backup".utf8), stale.0.appendingPathComponent("r6/cache/final.redscripts.bk"))
         try refuses("backup does not match") {
-            try NativeRuntimeLaunch.compile(gameRoot: stale.0, resources: stale.1, inherited: [:])
+            try compileFixture(gameRoot: stale.0, resources: stale.1, inherited: [:])
         }
         try check(NativeRuntimeFiles.read(stale.0.appendingPathComponent(NativeRuntimeManifest.cachePath)) == nil, "Compiler ran despite a mismatched backup")
         try check(!FileManager.default.fileExists(atPath: stale.0.appendingPathComponent("r6/cache/native20").path), "Stale backup created staging outputs")
         let changed = try fixture(parent, name: "unexpected-change", compiler: "printf 'unexpected change' > r6/cache/final.redscripts\n" + success)
         try refuses("changed the original game script cache unexpectedly") {
-            try NativeRuntimeLaunch.compile(gameRoot: changed.0, resources: changed.1, inherited: [:])
+            try compileFixture(gameRoot: changed.0, resources: changed.1, inherited: [:])
         }
         let missing = try fixture(parent, name: "missing-native-output", compiler: "printf 'Output successfully saved\\n'")
         try refuses("did not confirm a fresh native cache") {
-            try NativeRuntimeLaunch.compile(gameRoot: missing.0, resources: missing.1, inherited: [:])
+            try compileFixture(gameRoot: missing.0, resources: missing.1, inherited: [:])
         }
         let unconfirmed = try fixture(parent, name: "unconfirmed-output", compiler: "printf 'compiled fixture' > r6/cache/native20/final.redscripts")
         try refuses("did not confirm a fresh native cache") {
-            try NativeRuntimeLaunch.compile(gameRoot: unconfirmed.0, resources: unconfirmed.1, inherited: [:])
+            try compileFixture(gameRoot: unconfirmed.0, resources: unconfirmed.1, inherited: [:])
         }
         let linked = try fixture(parent, name: "linked-backup", compiler: success)
         let foreign = parent.appendingPathComponent("foreign-backup")
         try write(Data("foreign".utf8), foreign)
         try FileManager.default.createSymbolicLink(at: linked.0.appendingPathComponent("r6/cache/final.redscripts.bk"), withDestinationURL: foreign)
         try refuses("Linked runtime path") {
-            try NativeRuntimeLaunch.compile(gameRoot: linked.0, resources: linked.1, inherited: [:])
+            try compileFixture(gameRoot: linked.0, resources: linked.1, inherited: [:])
         }
         try check(try NativeRuntimeFiles.read(foreign) == Data("foreign".utf8), "Linked backup target changed")
 
@@ -142,7 +152,7 @@ import Foundation
         try write(hintText, hints.appendingPathComponent("player.toml"))
         try write(metadata, hints.appendingPathComponent("._player.toml"))
         try write(hintText, hints.appendingPathComponent("._intentional.toml"))
-        try NativeRuntimeLaunch.compile(gameRoot: unchanged.0, resources: unchanged.1, inherited: [:])
+        try compileFixture(gameRoot: unchanged.0, resources: unchanged.1, inherited: [:])
         try check(!FileManager.default.fileExists(atPath: hints.appendingPathComponent("._player.toml").path), "Compiler hint metadata sidecar survived preparation")
         try check(try NativeRuntimeFiles.read(hints.appendingPathComponent("player.toml")) == hintText, "Primary compiler hints changed")
         try check(try NativeRuntimeFiles.read(hints.appendingPathComponent("._intentional.toml")) == hintText, "Named player hint content changed")
@@ -164,7 +174,7 @@ import Foundation
         for name in ["scc", "libscc_lib.dylib"] {
             let relative = "engine/tools/" + name
             guard let expected = manifest.files.first(where: { $0.path == relative }),
-                  let bytes = try NativeRuntimeFiles.read(resources.appendingPathComponent("native20/payload/" + relative)),
+                  let bytes = try NativeRuntimeFiles.read(resources.appendingPathComponent(manifest.payloadPrefix + relative)),
                   NativeRuntimeFiles.hash(bytes) == expected.sha256 else { throw NativeRuntimeError(message: "Signed compiler input differs from its manifest") }
             try write(bytes, game.appendingPathComponent(relative), mode: 0o755)
         }
@@ -179,10 +189,10 @@ import Foundation
         let backup = game.appendingPathComponent("r6/cache/final.redscripts.bk")
         try check(try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash) != expectedHash, "Legacy fixture did not overwrite the original cache")
         try check(try NativeRuntimeFiles.read(backup).map(NativeRuntimeFiles.hash) == expectedHash, "Legacy fixture did not retain its vanilla backup")
-        try NativeRuntimeLaunch.compile(gameRoot: game, resources: resources, inherited: ProcessInfo.processInfo.environment)
+        try compileFixture(gameRoot: game, resources: resources, inherited: ProcessInfo.processInfo.environment)
         try check(try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash) == expectedHash, "First native compile did not restore exact vanilla bytes")
         try check(try NativeRuntimeFiles.read(game.appendingPathComponent(NativeRuntimeManifest.cachePath)) != nil, "First native compile did not publish native output")
-        try NativeRuntimeLaunch.compile(gameRoot: game, resources: resources, inherited: ProcessInfo.processInfo.environment)
+        try compileFixture(gameRoot: game, resources: resources, inherited: ProcessInfo.processInfo.environment)
         try check(try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash) == expectedHash, "Second native compile changed the original")
 
         let sidecar = game.appendingPathComponent("r6/scripts/UpgradeFixture/._Fixture.reds")
@@ -192,7 +202,7 @@ import Foundation
                 arguments: ["-compile", game.appendingPathComponent("r6/scripts").path, "-outputCacheFile", game.appendingPathComponent(NativeRuntimeManifest.cachePath).path],
                 directory: game, environment: environment)
         }
-        try NativeRuntimeLaunch.compile(gameRoot: game, resources: resources, inherited: ProcessInfo.processInfo.environment)
+        try compileFixture(gameRoot: game, resources: resources, inherited: ProcessInfo.processInfo.environment)
         try check(!FileManager.default.fileExists(atPath: sidecar.path), "Native compile did not remove the recognized AppleDouble script sidecar")
         try check(try NativeRuntimeFiles.read(game.appendingPathComponent("r6/scripts/UpgradeFixture/Fixture.reds")) == Data(script.utf8), "Metadata cleanup changed the primary script")
         try check(try NativeRuntimeFiles.read(vanillaCache) == vanilla, "Read-only source cache changed")

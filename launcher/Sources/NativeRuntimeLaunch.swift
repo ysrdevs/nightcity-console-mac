@@ -8,7 +8,7 @@ enum NativeRuntimePackagePreparation {
 }
 
 enum NativeScriptCacheUpgrade {
-    // Verified original script cache for the exact macOS Steam 2.5 game image
+    // Verified original script cache for the macOS game build and storefront
     // accepted by the native manifest. Older SCC installs can leave a compiled
     // final.redscripts beside this backup; selecting a separate output restores it.
     private static let stockHashes = [
@@ -22,14 +22,14 @@ enum NativeScriptCacheUpgrade {
         return hash
     }
 
-    static func validateInputs(before: String, legacyBackupBefore: String?, gameVersion: String) throws -> String {
+    static func validateInputs(before: String, legacyBackupBefore: String?, gameVersion: String, storefront: String = "Steam") throws -> String {
         let vanilla = try vanillaSHA256(for: gameVersion)
         // SCC may restore a verified backup. Without one, reject a known stock
         // cache from another version while preserving custom originals.
         try NativeRuntimeFiles.require(legacyBackupBefore == nil || legacyBackupBefore == vanilla,
-            "The original script backup does not match Steam \(gameVersion). Preserve final.redscripts.bk outside the game and verify the game in Steam before retrying.")
+            "The original script backup does not match \(storefront) \(gameVersion). Preserve final.redscripts.bk outside the game and verify the game in \(storefront) before retrying.")
         try NativeRuntimeFiles.require(legacyBackupBefore == vanilla || before == vanilla || !stockHashes.values.contains(before),
-            "The original script cache does not match Steam \(gameVersion). Verify the game in Steam before retrying.")
+            "The original script cache does not match \(storefront) \(gameVersion). Verify the game in \(storefront) before retrying.")
         return vanilla
     }
 
@@ -111,11 +111,64 @@ enum NativeRuntimeSidecars {
 }
 
 enum NativeRuntimeLaunch {
+    // A route is derived from the verified app payload and game, never the
+    // location of a library, a user setting or the inherited environment.
+    enum Storefront {
+        case steam, gog
+
+        init(payload: String, game: String) throws {
+            guard payload == game else { throw NativeRuntimeError(message: "The selected game and runtime storefronts differ.") }
+            switch game {
+            case NativeRuntimeManifest.steamBundleID: self = .steam
+            case NativeRuntimeManifest.gogBundleID: self = .gog
+            default: throw NativeRuntimeError(message: "Unknown game storefront.")
+            }
+        }
+
+        func environment(inherited: [String: String], release: [String: String]) throws -> [String: String] {
+            var env = try NativeRuntimeLaunch.cleanEnvironment(inherited)
+            try NativeRuntimeFiles.require(!release.keys.contains { $0.lowercased().hasPrefix("steam") },
+                                           "A runtime cannot override storefront variables.")
+            env.merge(release, uniquingKeysWith: { _, selected in selected })
+            if self == .steam { env["SteamAppId"] = "1091500" }
+            return env
+        }
+
+        func prepareClient(ensureSteam: () -> Void) {
+            if self == .steam { ensureSteam() }
+        }
+    }
+
+    // Protect the interval from planning through package selection and SCC.
+    // A current receipt in a second library cannot authorize paths in the first.
+    fileprivate struct Binding: Equatable {
+        let roots: [String]
+        let storefront: Storefront
+        let manifestSHA256: String
+
+        init(gameRoot: URL, resources: URL, manifest: NativeRuntimeManifest) throws {
+            roots = [gameRoot, resources].flatMap { url in
+                [url.absoluteURL.standardizedFileURL.path, url.resolvingSymlinksInPath().path]
+            }
+            let info = try NativeRuntimeManifest.gameInfo(root: gameRoot)
+            storefront = try Storefront(payload: manifest.storeBundleID, game: info.CFBundleIdentifier)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            manifestSHA256 = NativeRuntimeFiles.hash(try encoder.encode(manifest))
+        }
+    }
+
     struct Plan {
+        fileprivate let binding: Binding
         let executable: URL
         let arguments: [String]
         let environment: [String: String]
         let cache: URL
+
+        fileprivate func verify(_ root: URL, _ resources: URL, _ manifest: NativeRuntimeManifest) throws {
+            let fresh = try Binding(gameRoot: root, resources: resources, manifest: manifest)
+            try NativeRuntimeFiles.require(fresh == binding, "The selected game folder or runtime changed after planning. Click Play again.")
+        }
     }
     static func cleanEnvironment(_ inherited: [String: String]) throws -> [String: String] {
         let forbidden = inherited.keys.filter { key in ["DYLD_", "RED4EXT_", "NCC_", "FRIDA_", "NIGHTCITY_"].contains(where: key.hasPrefix) }
@@ -127,17 +180,16 @@ enum NativeRuntimeLaunch {
     static func plan(gameRoot: URL, resources: URL, inherited: [String: String], recordPerformance: Bool) throws -> Plan {
         let (manifest, current) = try NativeRuntimeInstallation.inspect(gameRoot: gameRoot, resources: resources)
         try NativeRuntimeFiles.require(current, "Native runtime installation is incomplete or changed. Click Install before Play.")
-        var environment = try cleanEnvironment(inherited)
-        environment.merge(manifest.environment, uniquingKeysWith: { _, selected in selected })
+        let binding = try Binding(gameRoot: gameRoot, resources: resources, manifest: manifest)
+        var environment = try binding.storefront.environment(inherited: inherited, release: manifest.environment)
         environment["DYLD_INSERT_LIBRARIES"] = try manifest.injectedDylibs.map { try NativeRuntimeFiles.checked(gameRoot, $0).path }.joined(separator: ":")
         environment["DYLD_FORCE_FLAT_NAMESPACE"] = "1"
-        environment["SteamAppId"] = "1091500"
         environment["NIGHTCITY_RUNTIME_BACKEND"] = "native2.5"
         environment["NCC_DISABLE_LEGACY_LUA"] = "1"
         environment["NCC_DATA_DIR"] = try NativeRuntimeFiles.checked(gameRoot, NativeRuntimeManifest.dataPath).path
         if recordPerformance { environment["NIGHTCITY_RECORD_NATIVE_PERFORMANCE"] = "1" }
         let cache = try NativeRuntimeFiles.checked(gameRoot, NativeRuntimeManifest.cachePath)
-        return Plan(executable: try NativeRuntimeFiles.checked(gameRoot, manifest.executable.relativePath), arguments: ["-scriptsBlobPath=\(cache.path)"], environment: environment, cache: cache)
+        return Plan(binding: binding, executable: try NativeRuntimeFiles.checked(gameRoot, manifest.executable.relativePath), arguments: ["-scriptsBlobPath=\(cache.path)"], environment: environment, cache: cache)
     }
     static func ensureEntitlements(gameRoot: URL, resources: URL, inherited: [String: String]) throws {
         let (manifest, _) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
@@ -183,14 +235,19 @@ enum NativeRuntimeLaunch {
     }
 
     static func compile(gameRoot: URL, resources: URL, inherited: [String: String]) throws {
-        let (manifest, _) = try NativeRuntimeManifest.load(resources: resources)
+        let (manifest, _) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
+        try compileVerifiedScripts(gameRoot: gameRoot, manifest: manifest, inherited: inherited)
+    }
+
+    static func compileVerifiedScripts(gameRoot: URL, manifest: NativeRuntimeManifest, inherited: [String: String]) throws {
+        let storefront = manifest.storeBundleID == NativeRuntimeManifest.gogBundleID ? "GOG Galaxy" : "Steam"
         let environment = try cleanEnvironment(inherited)
         let original = try NativeRuntimeFiles.checked(gameRoot, "r6/cache/final.redscripts")
-        guard let originalBytes = try NativeRuntimeFiles.read(original) else { throw NativeRuntimeError(message: "The original game script cache is missing. Verify the game in Steam.") }
+        guard let originalBytes = try NativeRuntimeFiles.read(original) else { throw NativeRuntimeError(message: "The original game script cache is missing. Verify the game in \(storefront).") }
         let before = NativeRuntimeFiles.hash(originalBytes)
         let legacyBackup = try NativeRuntimeFiles.checked(gameRoot, "r6/cache/final.redscripts.bk")
         let legacyBackupBefore = try NativeRuntimeFiles.read(legacyBackup).map(NativeRuntimeFiles.hash)
-        let vanilla = try NativeScriptCacheUpgrade.validateInputs(before: before, legacyBackupBefore: legacyBackupBefore, gameVersion: manifest.gameVersion)
+        let vanilla = try NativeScriptCacheUpgrade.validateInputs(before: before, legacyBackupBefore: legacyBackupBefore, gameVersion: manifest.gameVersion, storefront: storefront)
         // SCC also reads *.toml from redsUserHints when explaining a compile
         // failure. Binary AppleDouble copies there can obscure the real error.
         try NativeRuntimeSidecars.removeRecognized(gameRoot: gameRoot,
@@ -214,19 +271,27 @@ enum NativeRuntimeLaunch {
             environment: environment, maximumOutput: 1024 * 1024, timeout: 120)
         return String(decoding: bytes, as: UTF8.self)
     }
-    static func launch(gameRoot: URL, resources: URL, plan: Plan, gameClosed: @escaping () -> Bool, started: @escaping (Process) -> Void,
+    static func launch(gameRoot: URL, resources: URL, plan: Plan, gameClosed: @escaping () -> Bool,
+                       ensureSteam: @escaping () -> Void = {}, started: @escaping (Process) -> Void,
                        exited: @escaping (Int32, Process.TerminationReason) -> Void) throws {
         let (manifest, _) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
+        try plan.verify(gameRoot, resources, manifest)
         let start = {
             try NativeRuntimeFiles.require(gameClosed(), "Cyberpunk is already running.")
-            try NativeRuntimeFiles.require(try NativeRuntimeInstallation.current(gameRoot: gameRoot, resources: resources), "Native runtime files changed before launch.")
+            let (prepared, current) = try NativeRuntimeInstallation.inspect(gameRoot: gameRoot, resources: resources)
+            try NativeRuntimeFiles.require(current, "Native runtime files changed before launch.")
+            try plan.verify(gameRoot, resources, prepared)
             try NativeRuntimeSidecars.removeRecognized(gameRoot: gameRoot, relativeRoots: ["archive/Mac/mod", "r6/tweaks"])
             let refused = try stagePluginScripts(gameRoot: gameRoot, inherited: ProcessInfo.processInfo.environment)
             try NativeRuntimeFiles.require(refused.isEmpty, "Native plugin verification refused: \(refused.joined(separator: ", ")).")
             // Selection lock remains held through compile and process ownership
             // publication, so Apply cannot swap sources beneath this cache.
-            try compile(gameRoot: gameRoot, resources: resources, inherited: ProcessInfo.processInfo.environment)
+            try compileVerifiedScripts(gameRoot: gameRoot, manifest: prepared, inherited: ProcessInfo.processInfo.environment)
+            let (final, intact) = try NativeRuntimeInstallation.inspect(gameRoot: gameRoot, resources: resources)
+            try NativeRuntimeFiles.require(intact, "Native runtime files changed during script compilation.")
+            try plan.verify(gameRoot, resources, final)
             try NativeRuntimeFiles.require(gameClosed(), "Cyberpunk started while preparing its script cache.")
+            plan.binding.storefront.prepareClient(ensureSteam: ensureSteam)
             let process = Process(); process.executableURL = plan.executable; process.arguments = plan.arguments
             process.currentDirectoryURL = gameRoot; process.environment = plan.environment
             let logs = try NativeRuntimeFiles.checked(gameRoot, NativeRuntimeManifest.dataPath + "/logs")

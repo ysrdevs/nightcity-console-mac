@@ -1,7 +1,78 @@
 import Foundation
 
 extension NativeRuntimeTests {
+    static func verifyLaunchRoute(_ parent: URL) throws {
+        typealias Manifest = NativeRuntimeManifest
+        typealias Launch = NativeRuntimeLaunch
+        let steam = Manifest.steamBundleID, gog = Manifest.gogBundleID
+        let inherited = ["SteamAppId": "1", "SteamGameId": "2", "steam_appid": "3",
+                         "STEAM_RUNTIME": "foreign", "SteAmOvErLaY": "foreign", "HOME": parent.path]
+        let fixture = try Fixture(parent, "Steam route", version: "2.5.1")
+        let alternate = try Fixture(parent, "Other Steam library", version: "2.5.1")
+        var clientRequests = 0
+        for (selected, expected) in [(gog, 0), (steam, 1)] {
+            let store = try Launch.Storefront(payload: selected, game: selected)
+            let env = try store.environment(inherited: inherited, release: fixture.manifest.environment)
+            try check(env["HOME"] == parent.path)
+            try check(env["NCC_RUNTIME_PROFILE"] == "native20-release")
+            let steamKeys = env.filter { $0.key.lowercased().hasPrefix("steam") }
+            try check(steamKeys == (selected == steam ? ["SteamAppId": "1091500"] : [:]))
+            store.prepareClient { clientRequests += 1 }
+            try check(clientRequests == expected)
+            try refuses("override storefront") {
+                _ = try store.environment(inherited: inherited, release: ["steam_appid": "1"])
+            }
+            try refuses("Inherited") {
+                _ = try store.environment(inherited: ["DYLD_INSERT_LIBRARIES": "untrusted"], release: [:])
+            }
+        }
+        for (payload, game) in [(steam, gog), (gog, steam), ("unknown", "unknown")] {
+            try refuses("storefront") { _ = try Launch.Storefront(payload: payload, game: game) }
+        }
+        try refuses("GOG Galaxy") {
+            _ = try NativeScriptCacheUpgrade.validateInputs(before: "custom", legacyBackupBefore: "foreign",
+                                                            gameVersion: "2.5.1", storefront: "GOG Galaxy")
+        }
+
+        try fixture.install()
+        try alternate.install()
+        let plan = try Launch.plan(gameRoot: fixture.game, resources: fixture.resources,
+                                   inherited: inherited, recordPerformance: true)
+        try check(plan.environment["SteamAppId"] == "1091500" && plan.environment["SteamGameId"] == nil)
+        try check(plan.environment["NIGHTCITY_RECORD_NATIVE_PERFORMANCE"] == "1")
+        func attempt(_ root: URL, _ resources: URL) throws {
+            try Launch.launch(gameRoot: root, resources: resources, plan: plan, gameClosed: { true },
+                              ensureSteam: { clientRequests += 1 },
+                              started: { _ in throwUnexpected() }, exited: { _, _ in throwUnexpected() })
+        }
+
+        try refuses("changed after planning") { try attempt(alternate.game, fixture.resources) }
+        try refuses("changed after planning") { try attempt(fixture.game, alternate.resources) }
+        try fixture.writeInfo("2.5.1", bundleID: gog)
+        try refuses("Steam edition") { try attempt(fixture.game, fixture.resources) }
+        try refuses("Steam edition") {
+            try Launch.compile(gameRoot: fixture.game, resources: fixture.resources, inherited: [:])
+        }
+        try fixture.writeInfo("2.5.1")
+        let prior = NativeRuntimePackagePreparation.withLaunch
+        defer { NativeRuntimePackagePreparation.withLaunch = prior }
+        NativeRuntimePackagePreparation.withLaunch = { _, _, start in
+            try fixture.writeInfo("2.5.1", bundleID: gog)
+            try start()
+        }
+        try refuses("Steam edition") { try attempt(fixture.game, fixture.resources) }
+        try fixture.writeInfo("2.5.1")
+        var updated = fixture
+        try updated.update()
+        try updated.install()
+        try refuses("changed after planning") { try attempt(fixture.game, fixture.resources) }
+        try check(clientRequests == 1)
+        try check(fixture.read("steam_appid.txt") == nil)
+        try check(fixture.read(NativeRuntimeManifest.cachePath) == nil)
+    }
+
     static func verifyGOG(_ parent: URL) throws {
+        try verifyLaunchRoute(parent)
         typealias GOG = GOGInstallation
         typealias Manifest = NativeRuntimeManifest
         let fixture = try Fixture(parent, "Galaxy", version: "2.5.1")
@@ -65,10 +136,13 @@ extension NativeRuntimeTests {
             try refusesGOG("executable")
         }
         try NativeRuntimeFiles.write(binary, to: root.appendingPathComponent(GOG.binary))
-        let steamLibrary = "Cyberpunk2077.app/Contents/Frameworks/libsteam_api.dylib"
-        try fixture.write(steamLibrary, "Steam")
-        try refusesGOG("Steam files")
-        try remove(steamLibrary)
+        for steamFile in ["Cyberpunk2077.app/Contents/Frameworks/libsteam_api.dylib",
+                          "steam_appid.txt", "Cyberpunk2077.app/Contents/MacOS/steam_appid.txt"] {
+            try fixture.write(steamFile, "Steam")
+            try refusesGOG("Steam files")
+            try check(fixture.read(steamFile) == Data("Steam".utf8))
+            try remove(steamFile)
+        }
         try fixture.writeInfo("2.5.1")
         try refuses("Steam and GOG") { try fixture.install() }
         try fixture.writeInfo("2.5.1", bundleID: Manifest.gogBundleID)

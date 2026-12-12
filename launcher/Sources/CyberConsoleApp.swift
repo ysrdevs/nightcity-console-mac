@@ -917,7 +917,6 @@ final class Model: ObservableObject {
     }
     private func playNativeRuntime() {
         guard let resources = Bundle.main.resourceURL else { status = "Bundle resources missing."; return }
-        ensureSteam()
         let root = URL(fileURLWithPath: gamePath), recording = recordPerformance
         busy = true; status = "Checking native runtime and compiling scripts…"; busyDetail = status
         DispatchQueue.global(qos: .userInitiated).async {
@@ -933,6 +932,7 @@ final class Model: ObservableObject {
                     inherited: ProcessInfo.processInfo.environment, recordPerformance: recording)
                 try NativeRuntimeLaunch.launch(gameRoot: root, resources: resources, plan: plan,
                     gameClosed: Self.nativeGameClosed,
+                    ensureSteam: { DispatchQueue.main.sync { self.ensureSteam() } },
                     started: { process in DispatchQueue.main.sync { self.nativeProcess = process; self.gameIsRunning = true } },
                     exited: { code, reason in DispatchQueue.main.async {
                         self.nativeProcess = nil; self.refreshRunningGame()

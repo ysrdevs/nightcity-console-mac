@@ -97,7 +97,8 @@ struct GOGInstallation {
         func exists(_ path: String) throws -> Bool {
             FileManager.default.fileExists(atPath: try Files.checked(root, path).path)
         }
-        for path in ["Cyberpunk2077.app/Contents/Frameworks/libGameServicesSteam.dylib",
+        for path in ["steam_appid.txt", "Cyberpunk2077.app/Contents/MacOS/steam_appid.txt",
+                     "Cyberpunk2077.app/Contents/Frameworks/libGameServicesSteam.dylib",
                      "Cyberpunk2077.app/Contents/Frameworks/libsteam_api.dylib"] {
             try Files.require(try !exists(path), "GOG and Steam files were found together. Select a separate game folder.")
         }
