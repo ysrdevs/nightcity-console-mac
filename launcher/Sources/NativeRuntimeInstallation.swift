@@ -10,6 +10,18 @@ enum NativeRuntimeInstallation {
     struct Change: Codable { let path: String; let before: String?; let after: String?; let mode: Int; let backup: String? }
     struct Journal: Codable { let schema: Int; let id: String; let changes: [Change] }
 
+    // Removal is governed by the installed hashes, including after an update
+    // invalidates the launch profile. Do not fall back to legacy deletion
+    // when a native receipt or pending journal needs attention.
+    static func hasRemovalRecord(gameRoot: URL) throws -> Bool {
+        try NativeRuntimeFiles.validateRoot(gameRoot, kind: "game")
+        for path in [pendingPath, receiptPath] {
+            let record = try NativeRuntimeFiles.checked(gameRoot, path)
+            if FileManager.default.fileExists(atPath: record.path) { return true }
+        }
+        return false
+    }
+
     // UI status only. Play always performs full image and payload validation.
     static func matchingReceipt(gameRoot: URL, resources: URL) throws -> Bool {
         let (_, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
@@ -57,7 +69,8 @@ enum NativeRuntimeInstallation {
         return (manifest, true)
     }
 
-    static func install(gameRoot: URL, resources: URL, gameClosed: () -> Bool, didApply: ((Int) throws -> Void)? = nil) throws {
+    static func install(gameRoot: URL, resources: URL, gameClosed: () -> Bool,
+                        prepareGame: (() throws -> Void)? = nil, didApply: ((Int) throws -> Void)? = nil) throws {
         let (manifest, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
         try locked(root: gameRoot) {
             try NativeRuntimeFiles.require(gameClosed(), "Quit Cyberpunk before changing the native runtime.")
@@ -96,6 +109,15 @@ enum NativeRuntimeInstallation {
             let oldReceiptBytes = try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, receiptPath), maximum: 2 * 1024 * 1024)
             changes.append(Change(path: receiptPath, before: oldReceiptBytes.map(NativeRuntimeFiles.hash), after: NativeRuntimeFiles.hash(receiptBytes), mode: 0o600,
                 backup: oldReceiptBytes == nil ? nil : "\(backupPath)/\(id)/\(changes.count)"))
+            // Finish game preparation under the same lock. A rejected game
+            // signature must leave the previous payload and receipt in place.
+            if let prepareGame {
+                try NativeRuntimeFiles.require(gameClosed(), "The game started before signature preparation.")
+                try prepareGame()
+                try NativeRuntimeFiles.require(gameClosed(), "The game started during signature preparation.")
+                let (_, refreshedDigest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
+                try NativeRuntimeFiles.require(refreshedDigest == digest, "The native profile changed during installation.")
+            }
             // Preflight finished before any runtime file is modified.
             for change in changes {
                 guard let backup = change.backup else { continue }

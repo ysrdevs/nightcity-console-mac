@@ -90,11 +90,12 @@ final class Model: ObservableObject {
     }
 
     @discardableResult
-    private func canChangeGameFiles() -> Bool {
+    private func canChangeGameFiles(removingNativeRuntime: Bool = false) -> Bool {
         guard !busy else { status = "Please wait for the current operation to finish."; return false }
         refreshRunningGame()
         guard !gameIsRunning else { status = "Quit Cyberpunk 2077 before installing or removing mods."; return false }
         guard gameFound else { status = "Game not found."; return false }
+        if removingNativeRuntime { return true }
         // The game may have updated while an install or mod preview was open.
         refreshGameCompatibility(forAction: true)
         if let gameCompatibilityError { status = gameCompatibilityError; return false }
@@ -767,16 +768,25 @@ final class Model: ObservableObject {
         try? p.run(); p.waitUntilExit()
     }
 
+    var canUninstall: Bool {
+        guard gameFound else { return false }
+        return installed || (try? NativeRuntimeInstallation.hasRemovalRecord(gameRoot: URL(fileURLWithPath: gamePath))) == true
+    }
+
     func uninstall() {
-        guard canChangeGameFiles() else { return }
-        if FileManager.default.fileExists(atPath: "\(gamePath)/\(NativeRuntimeInstallation.receiptPath)") || FileManager.default.fileExists(atPath: "\(gamePath)/\(NativeRuntimeInstallation.pendingPath)") {
+        let root = URL(fileURLWithPath: gamePath)
+        let native: Bool
+        do { native = try NativeRuntimeInstallation.hasRemovalRecord(gameRoot: root) }
+        catch { status = "Uninstall stopped: \(error.localizedDescription)"; return }
+        guard canChangeGameFiles(removingNativeRuntime: native) else { return }
+        if native {
             do {
-                try NativeRuntimeInstallation.remove(gameRoot: URL(fileURLWithPath: gamePath),
-                    gameClosed: { !NSWorkspace.shared.runningApplications.contains { $0.executableURL?.lastPathComponent == "Cyberpunk2077" } })
+                try NativeRuntimeInstallation.remove(gameRoot: root, gameClosed: Self.nativeGameClosed)
                 refresh(); status = "Native runtime removed. Mods, settings, Creator definitions and installation backups were kept."
             } catch { status = "Native uninstall stopped: \(error.localizedDescription)" }
             return
         }
+        guard !nativeRuntime25, installed else { refresh(); return }
         guard let resources = Bundle.main.resourceURL else { status = "Bundle resources missing."; return }
         do {
             try ExplorationScripts.reconcile(gameRoot: URL(fileURLWithPath: gamePath),
@@ -930,14 +940,15 @@ final class Model: ObservableObject {
         !NSWorkspace.shared.runningApplications.contains { $0.executableURL?.lastPathComponent == "Cyberpunk2077" }
     }
     private func prepareNativeInstallation(root: URL, resources: URL) throws {
-        try NativeRuntimeInstallation.install(gameRoot: root, resources: resources, gameClosed: Self.nativeGameClosed)
-        for item in Const.cmnPayload {
-            let target = try NativeRuntimeFiles.checked(root, item.dest)
-            if try NativeRuntimeFiles.read(target) == nil, let bytes = try NativeRuntimeFiles.read(resources.appendingPathComponent(item.res)) {
-                try NativeRuntimeFiles.write(bytes, to: target)
+        try NativeRuntimeInstallation.install(gameRoot: root, resources: resources, gameClosed: Self.nativeGameClosed, prepareGame: {
+            try NativeRuntimeLaunch.ensureEntitlements(gameRoot: root, resources: resources, inherited: ProcessInfo.processInfo.environment)
+            for item in Const.cmnPayload {
+                let target = try NativeRuntimeFiles.checked(root, item.dest)
+                if try NativeRuntimeFiles.read(target) == nil, let bytes = try NativeRuntimeFiles.read(resources.appendingPathComponent(item.res)) {
+                    try NativeRuntimeFiles.write(bytes, to: target)
+                }
             }
-        }
-        try NativeRuntimeLaunch.ensureEntitlements(gameRoot: root, resources: resources, inherited: ProcessInfo.processInfo.environment)
+        })
     }
     private func playNativeRuntime() {
         guard let resources = Bundle.main.resourceURL else { status = "Bundle resources missing."; return }
@@ -1498,7 +1509,7 @@ struct ContentView: View {
                     .keyboardShortcut(.defaultAction)
                 Spacer()
                 Button("Uninstall NightCity Console") { m.uninstall() }
-                    .disabled(!m.installed || changesDisabled)
+                    .disabled(!m.canUninstall || changesDisabled)
             }
 
             if m.needsDiskAccess && m.gameCompatibilityError == nil {

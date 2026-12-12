@@ -84,6 +84,51 @@ import Darwin
             try save()
         }
     }
+    static func verifyInstallPreflight(_ parent: URL) throws {
+        typealias Installer = NativeRuntimeInstallation
+        let f = try Fixture(parent, "signing-preflight", version: "2.5.1")
+        let path = f.manifest.files[0].path
+        var preparations = 0, applied = 0
+        func attempt() throws {
+            try Installer.install(gameRoot: f.game, resources: f.resources, gameClosed: { true }, prepareGame: {
+                preparations += 1
+                throw NativeRuntimeError(message: "simulated signature rejection")
+            }, didApply: { _ in applied += 1 })
+        }
+        try refuses("signature rejection", attempt)
+        try check(preparations == 1 && applied == 0)
+        try check(!Installer.hasRemovalRecord(gameRoot: f.game))
+        try check(f.read(path) == nil)
+        try f.write(path, "not owned")
+        try refuses("unrecognized or edited", attempt)
+        try check(preparations == 1 && applied == 0)
+        try FileManager.default.removeItem(at: f.game.appendingPathComponent(path))
+        var closed = true
+        try refuses("started during signature") {
+            try Installer.install(gameRoot: f.game, resources: f.resources, gameClosed: { closed },
+                                  prepareGame: { closed = false })
+        }
+        try check(!Installer.hasRemovalRecord(gameRoot: f.game))
+        try Installer.install(gameRoot: f.game, resources: f.resources, gameClosed: { true },
+                              prepareGame: { preparations += 1 })
+        try check(preparations == 2 && f.current())
+        let previous = try f.read(Installer.receiptPath)
+        try refuses("signature rejection", attempt)
+        try check(applied == 0 && f.current() && f.read(Installer.receiptPath) == previous)
+        try f.writeInfo("2.5.2", bundleID: NativeRuntimeManifest.gogBundleID)
+        try refuses { _ = try f.current() }
+        try check(Installer.hasRemovalRecord(gameRoot: f.game))
+        try refuses("Quit Cyberpunk") { try Installer.remove(gameRoot: f.game, gameClosed: { false }) }
+        try check(f.read(path) != nil)
+        try Installer.remove(gameRoot: f.game, gameClosed: { true })
+        try check(!Installer.hasRemovalRecord(gameRoot: f.game))
+        try check(f.read(path) == nil)
+        try f.write(Installer.pendingPath, "invalid journal")
+        try check(Installer.hasRemovalRecord(gameRoot: f.game))
+        try refuses { try Installer.remove(gameRoot: f.game, gameClosed: { true }) }
+        try check(f.read(Installer.pendingPath) == Data("invalid journal".utf8))
+    }
+
     static func verifyImageReads(_ parent: URL) throws {
         let file = parent.appendingPathComponent("synthetic-image")
         // Cross a chunk boundary and leave unrelated data beyond the text section.
@@ -330,6 +375,7 @@ import Darwin
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: parent) }
         try verifyLaunchTools(parent)
+        try verifyInstallPreflight(parent)
         try verifyImageReads(parent)
         try verifyProfiles(parent)
         try verifyDualProfile(parent)
