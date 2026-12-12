@@ -64,26 +64,33 @@ def inventory(root):
     return result
 
 
-def verify_251_profile(root, manifest):
-    # Reject a relabelled release before staging or updating signed hashes.
+STORE_IMAGES = {
+    'steam': ('2646BB61-7EAA-38DA-953B-95DEBEFAD5C4',
+              'b5364177b1bce5b7e1eca703230b92bd494c250fe4d79f06743b1f0d9176b73f'),
+    'gog': ('7015E12D-109E-36AE-B1B5-A9B179F6EED9',
+            '27877255b6e583c451599ab52ddf9c2bfd7ff204cd266f261f706c35279f54b0'),
+}
+
+
+def verify_251_profile(root, manifest, storefront='steam'):
+    # Select the expected identity from the destination, never the manifest.
+    label = {'steam': 'Steam', 'gog': 'GOG'}[storefront]
     executable = manifest.get('executable')
     if not isinstance(executable, dict) or executable.get('relativePath') != 'Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077' or (
-            str(executable.get('uuid')).upper(), executable.get('textSHA256')) != (
-                '2646BB61-7EAA-38DA-953B-95DEBEFAD5C4',
-                'b5364177b1bce5b7e1eca703230b92bd494c250fe4d79f06743b1f0d9176b73f'):
-        raise ValueError('Unsupported Steam 2.5.1 executable identity')
+            str(executable.get('uuid')).upper(), executable.get('textSHA256')) != STORE_IMAGES[storefront]:
+        raise ValueError(f'Unsupported {label} 2.5.1 executable identity')
     name = 'red4ext/bin/x64/cyberpunk2077_addresses.json'
     if not any(entry['path'] == name for entry in manifest['files']):
-        raise ValueError('Missing Steam 2.5.1 address database')
+        raise ValueError(f'Missing {label} 2.5.1 address database')
     path = root / 'payload' / name
     if path.stat().st_size > 16 * 1024 * 1024:
-        raise ValueError('Oversized Steam 2.5.1 address database')
+        raise ValueError(f'Oversized {label} 2.5.1 address database')
     database = json.loads(path.read_bytes())
     if (not isinstance(database, dict) or database.get('version') != '1.1'
             or database.get('game_version') != manifest['gameVersion']
             or str(database.get('uuid')).upper() != executable['uuid'].upper()
             or not isinstance(database.get('Addresses'), list)):
-        raise ValueError('Incompatible Steam 2.5.1 address database')
+        raise ValueError(f'Incompatible {label} 2.5.1 address database')
     hashes = set()
     verified = False
     for row in database['Addresses']:
@@ -91,17 +98,17 @@ def verify_251_profile(root, manifest):
                 or not isinstance(row.get('offset'), str) or not isinstance(row.get('hash'), str)
                 or not re.fullmatch(r'[1-9][0-9]{0,9}', row['hash']) or int(row['hash']) > 0xffffffff
                 or row['hash'] in hashes):
-            raise ValueError('Invalid Steam 2.5.1 address database entry')
+            raise ValueError(f'Invalid {label} 2.5.1 address database entry')
         hashes.add(row['hash'])
         if row['verified']:
             if not re.fullmatch(r'[123]:0x[0-9A-Fa-f]{1,16}', row['offset']) or not int(row['offset'][4:], 16):
-                raise ValueError('Invalid verified Steam 2.5.1 address database offset')
+                raise ValueError(f'Invalid verified {label} 2.5.1 address database offset')
             verified = True
     if not verified:
-        raise ValueError('No verified Steam 2.5.1 address database entries')
+        raise ValueError(f'No verified {label} 2.5.1 address database entries')
 
 
-def verify(root, signing=False):
+def verify(root, signing=False, *, storefront="steam"):
     files = inventory(root)
     manifest_path = root / 'manifest.json'
     if manifest_path.stat().st_size > 2 * 1024 * 1024:
@@ -115,6 +122,10 @@ def verify(root, signing=False):
     if manifest.get('environment') != {'NCC_RUNTIME_PROFILE': 'native20-release',
             'NIGHTCITY_RUNTIME_PROBE': 'release20', 'NCC_DISABLE_LEGACY_LUA': '1'}:
         raise ValueError('Development runtime identity cannot ship as 2.0')
+    if storefront not in STORE_IMAGES:
+        raise ValueError('Unknown storefront')
+    if storefront == 'gog' and (manifest['gameVersion'] != '2.5.1' or manifest.get('bundleFiles', {})):
+        raise ValueError('GOG needs its own 2.5.1 payload and uses the app’s shared import tools')
     entries = manifest.get('files', [])
     bundled = manifest.get('bundleFiles', {})
     if not isinstance(bundled, dict) or len(bundled) > 2048:
@@ -164,7 +175,7 @@ def verify(root, signing=False):
     if not required.issubset({x['path'] for x in entries}):
         raise ValueError('Native runtime core is incomplete')
     if manifest['gameVersion'] == '2.5.1':
-        verify_251_profile(root, manifest)
+        verify_251_profile(root, manifest, storefront)
     if signing:
         if 'mod-import.json' in bundled:
             config_path = root / 'mod-import.json'
@@ -209,15 +220,40 @@ def verify_tools(root):
         changed_code(tool_root / str(relative(name)), old, False)
 
 
-def stage(source, destination):
-    verify(source)
+def verify_bundle(resources):
+    steam = verify(resources / 'native20')
+    verify_tools(resources / 'native20')
+    secondary = resources / 'native20-gog'
+    if secondary.is_symlink():
+        raise ValueError('Linked GOG runtime refused')
+    if not secondary.exists():
+        return
+    gog = verify(secondary, storefront='gog')
+    if steam['gameVersion'] != gog['gameVersion']:
+        raise ValueError('The two runtime profiles must target the same game version')
+    # Keep the same tested mod inventory. Store-specific binaries live in
+    # different roots, while the application supplies one set of import tools.
+    by_name = lambda profile: {f['path']: f['sha256'] for f in profile['files']}
+    primary, other = by_name(steam), by_name(gog)
+    if primary.keys() != other.keys():
+        raise ValueError('Different Steam and GOG file sets')
+    for name in ('red4ext/RED4ext.dylib', 'red4ext/plugins/NightCityRuntime/NightCityRuntime.dylib'):
+        if primary[name] == other[name]:
+            raise ValueError('Store-specific binary duplicated across profiles: ' + name)
+    for name, sha in primary.items():
+        if name.endswith('.reds') and other[name] != sha:
+            raise ValueError('Different script inputs between profiles: ' + name)
+
+
+def stage(source, destination, *, storefront='steam'):
+    verify(source, storefront=storefront)
     if destination.exists():
         raise ValueError('Refusing to replace an existing native payload')
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.native20-stage-', dir=destination.parent) as temporary:
         copied = Path(temporary) / 'native20'
         shutil.copytree(source, copied)
-        verify(copied)
+        verify(copied, storefront=storefront)
         copied.rename(destination)
 
 
@@ -225,12 +261,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
     parser.add_argument('--stage', type=Path)
+    parser.add_argument('--storefront', choices=tuple(STORE_IMAGES), default='steam')
     parser.add_argument('--after-signing', action='store_true')
     args = parser.parse_args()
     if args.stage and args.after_signing:
         parser.error('staging and signing are separate operations')
     if args.stage:
-        stage(args.root, args.stage)
+        stage(args.root, args.stage, storefront=args.storefront)
     else:
-        verify(args.root, signing=args.after_signing)
+        verify(args.root, signing=args.after_signing, storefront=args.storefront)
     print('Native 2.0 payload verified')

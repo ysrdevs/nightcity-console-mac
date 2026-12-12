@@ -3,6 +3,7 @@
 import copy
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
@@ -51,6 +52,77 @@ class PayloadTests(unittest.TestCase):
 
     def write_manifest(self):
         (self.root / 'manifest.json').write_text(json.dumps(self.manifest))
+
+    def make_dual_fixture(self):
+        secondary = self.resources / 'native20-gog'
+        shutil.copytree(self.root / "payload", secondary / "payload")
+        for store, root in [('steam', self.root), ('gog', secondary)]:
+            profile = copy.deepcopy(self.manifest)
+            if store == 'gog':
+                profile['bundleFiles'] = {}
+                for item in profile['files'][:3]:
+                    path = root / 'payload' / item['path']
+                    with path.open('ab') as f:
+                        f.write(b'store-specific')
+                    item['sha256'] = P.digest(path)
+            image, text = P.STORE_IMAGES[store]
+            profile['gameVersion'] = '2.5.1'
+            profile['executable'] = {'uuid': image, 'textSHA256': text,
+                                     'relativePath': 'Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077'}
+            name = 'red4ext/bin/x64/cyberpunk2077_addresses.json'
+            path = root / 'payload' / name
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({'uuid': image, 'version': '1.1', 'game_version': '2.5.1',
+                                        'Addresses': [{'hash': '1', 'offset': '1:0x10', 'verified': True}]}))
+            profile['files'].append({'path': name, 'mode': 0o644, 'sha256': P.digest(path)})
+            profile['previousFiles'][name] = profile['retiredFiles'].pop(name)
+            (root / 'manifest.json').write_text(json.dumps(profile))
+        return secondary
+
+    def test_dual_profile_staging_signing_and_cross_store_refusal(self):
+        other = self.make_dual_fixture()
+        P.verify_bundle(self.resources)
+        target = self.resources.parent / 'new' / 'native20-gog'
+        P.stage(other, target, storefront='gog')
+        self.assertEqual(P.inventory(target), P.inventory(other))
+        with self.assertRaisesRegex(ValueError, 'Steam 2.5.1 executable identity'):
+            P.verify(other)
+        with self.assertRaisesRegex(ValueError, 'shared import tools'):
+            P.verify(self.root, storefront='gog')
+        original = (self.root / 'manifest.json').read_bytes()
+        with (other / 'payload/red4ext/RED4ext.dylib').open('ab') as f:
+            f.write(b'signature')
+        with self.assertRaisesRegex(ValueError, 'Changed native payload'):
+            P.verify_bundle(self.resources)
+        P.verify(other, signing=True, storefront='gog')
+        P.verify_bundle(self.resources)
+        self.assertEqual((self.root / 'manifest.json').read_bytes(), original)
+
+    def test_dual_profile_does_not_accept_steam_loader_or_database_in_gog(self):
+        other = self.make_dual_fixture()
+        for name, reason in [('red4ext/RED4ext.dylib', 'duplicated across profiles'),
+                             ('red4ext/bin/x64/cyberpunk2077_addresses.json', 'GOG 2.5.1 address database')]:
+            manifest_path = other / 'manifest.json'
+            original = manifest_path.read_bytes()
+            profile = json.loads(original)
+            item = next(f for f in profile['files'] if f['path'] == name)
+            path = other / 'payload' / name
+            saved = path.read_bytes()
+            shutil.copyfile(self.root / 'payload' / name, path)
+            item['sha256'] = P.digest(path)
+            manifest_path.write_text(json.dumps(profile))
+            with self.assertRaisesRegex(ValueError, reason):
+                P.verify_bundle(self.resources)
+            path.write_bytes(saved)
+            manifest_path.write_bytes(original)
+        P.verify_bundle(self.resources)
+
+    def test_gog_requires_reviewed_build_and_no_external_profile_link(self):
+        with self.assertRaisesRegex(ValueError, 'GOG needs its own'):
+            P.verify(self.root, storefront='gog')
+        (self.resources / 'native20-gog').symlink_to(self.resources.parent / 'missing')
+        with self.assertRaisesRegex(ValueError, 'Linked GOG'):
+            P.verify_bundle(self.resources)
 
     def test_251_requires_matching_executable_and_database(self):
         self.manifest['gameVersion'] = '2.5.1'

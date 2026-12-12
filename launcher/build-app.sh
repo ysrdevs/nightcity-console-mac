@@ -133,6 +133,13 @@ if [ -n "${NIGHTCITY_NATIVE20_PAYLOAD:-}" ]; then
   echo "==> bundling the explicit native 2.0 release payload"
   python3 tools/native20-payload.py "$NIGHTCITY_NATIVE20_PAYLOAD" --stage "$APP/Contents/Resources/native20"
 fi
+if [ -n "${NIGHTCITY_NATIVE20_GOG_PAYLOAD:-}" ]; then
+  if [ ! -f "$APP/Contents/Resources/native20/manifest.json" ]; then
+    echo "GOG requires the matching Steam profile and shared preparation tools." >&2
+    exit 1
+  fi
+  python3 tools/native20-payload.py "$NIGHTCITY_NATIVE20_GOG_PAYLOAD" --storefront gog --stage "$APP/Contents/Resources/native20-gog"
+fi
 
 if [ "$MODE" = "release" ]; then
   python3 tools/verify-release-bundle.py "$APP" --check-inputs

@@ -143,6 +143,9 @@ if [ -f "$APP/Contents/Resources/native20/manifest.json" ]; then
   # the outer app signature seals the final manifest and payload together.
   python3 tools/native20-payload.py "$APP/Contents/Resources/native20" --after-signing
 fi
+if [ -f "$APP/Contents/Resources/native20-gog/manifest.json" ]; then
+  python3 tools/native20-payload.py "$APP/Contents/Resources/native20-gog" --storefront gog --after-signing
+fi
 codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 python3 tools/verify-release-bundle.py "$APP"
