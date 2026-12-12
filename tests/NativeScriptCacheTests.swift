@@ -54,6 +54,104 @@ import Foundation
         try NativeRuntimeLaunch.compileVerifiedScripts(gameRoot: gameRoot, manifest: manifest, inherited: inherited)
     }
 
+    static func freshCache(_ parent: URL, gog: Bool) throws {
+        let (game, resources) = try fixture(parent, name: gog ? "GOG patch" : "Steam patch", compiler: "exit 1")
+        let (base, _) = try NativeRuntimeManifest.load(resources: resources)
+        let galaxy = GOGInstallation.mac251
+        let manifest = NativeRuntimeManifest(schema: base.schema, backend: base.backend, gameVersion: "2.5.1",
+            executable: gog ? .init(relativePath: base.executable.relativePath, uuid: galaxy.uuid,
+                                    textSHA256: galaxy.textSHA256) : base.executable,
+            files: base.files, injectedDylibs: base.injectedDylibs, scriptRoots: base.scriptRoots,
+            environment: base.environment, previousFiles: [:], retiredFiles: [:], requiresPreparedPackages: true)
+        let fm = FileManager.default
+        let cache = game.appendingPathComponent(NativeRuntimeManifest.cachePath)
+        let folder = cache.deletingLastPathComponent()
+        let original = game.appendingPathComponent("r6/cache/final.redscripts")
+        let compiler = game.appendingPathComponent("engine/tools/scc")
+        let saved = "printf 'Output successfully saved\\n'"
+        let old = Data("previous cache".utf8)
+        func compile(_ commands: String) throws {
+            let script = """
+            #!/bin/sh
+            set -eu
+            test "$3" = -outputCacheFile
+            test ! -e "$4"
+            test "$4" != "$PWD/r6/cache/native20/final.redscripts"
+            \(commands)
+            """
+            try write(Data(script.utf8), compiler, mode: 0o755)
+            try NativeRuntimeLaunch.compileVerifiedScripts(gameRoot: game, manifest: manifest, inherited: [:])
+        }
+        func clean(_ path: URL) throws {
+            let entries = try fm.contentsOfDirectory(atPath: path.path)
+            try check(!entries.contains { $0.hasPrefix(".native-scc-") }, "Private output leaked: \(entries)")
+        }
+        try write(old, cache)
+        let previous = try fm.attributesOfItem(atPath: cache.path)[.systemFileNumber] as? NSNumber
+        let noOutput = "did not confirm a fresh native cache"
+        for (commands, error) in [
+            (saved, noOutput),
+            (": > \"$4\"\n" + saved, noOutput),
+            ("printf partial > \"$4\"", noOutput),
+            ("printf partial > \"$4\"\n" + saved + "\nexit 8", "scc failed"),
+            ("ln -s \"$PWD/r6/cache/final.redscripts\" \"$4\"\n" + saved, "Cannot read"),
+            ("ln r6/cache/final.redscripts \"$4\"\n" + saved, "Hard-linked"),
+            ("mkdir \"$4\"\n" + saved, "Invalid or oversized"),
+            ("printf changed > r6/cache/final.redscripts\nprintf output > \"$4\"\n" + saved, "changed the original")
+        ] {
+            try refuses(error) { try compile(commands) }
+            try clean(folder)
+            try check(try NativeRuntimeFiles.read(cache) == old, "Failed compile replaced the last good cache")
+            try check(try fm.attributesOfItem(atPath: cache.path)[.systemFileNumber] as? NSNumber == previous,
+                      "Failed compile changed the previous cache inode")
+        }
+        try write(Data("original fixture".utf8), original)
+        try compile("printf 'previous cache' > \"$4\"\n" + saved)
+        try check(try NativeRuntimeFiles.read(cache) == old, "Fresh byte-identical output rejected")
+        try check(try fm.attributesOfItem(atPath: cache.path)[.systemFileNumber] as? NSNumber != previous,
+                  "Identical cache was reused instead of published")
+        try compile("printf 'new output' > \"$4\"\n" + saved)
+        try check(try NativeRuntimeFiles.read(cache) == Data("new output".utf8), "New output not published")
+        try clean(folder)
+
+        // The tool cannot redirect the final write or cleanup to another tree.
+        let held = game.appendingPathComponent("r6/cache/held")
+        let other = game.appendingPathComponent("r6/cache/other")
+        try write(old, other.appendingPathComponent("final.redscripts"))
+        for (swap, error) in [("ln -s other r6/cache/native20", "Linked runtime path"),
+                              ("mkdir r6/cache/native20", "directory changed")] {
+            try refuses(error) {
+                try compile("printf staged > \"$4\"\nmv r6/cache/native20 r6/cache/held\n" + swap + "\n" + saved)
+            }
+            try clean(held)
+            try check(try NativeRuntimeFiles.read(held.appendingPathComponent("final.redscripts")) == Data("new output".utf8),
+                      "Original folder cache was overwritten")
+            try check(try NativeRuntimeFiles.read(other.appendingPathComponent("final.redscripts")) == old,
+                      "Redirected cache was overwritten")
+            try fm.removeItem(at: folder)
+            try fm.moveItem(at: held, to: folder)
+        }
+        try refuses("cache changed during compilation") {
+            try compile("printf staged > \"$4\"\nprintf external > r6/cache/native20/final.redscripts\n" + saved)
+        }
+        try check(try NativeRuntimeFiles.read(cache) == Data("external".utf8), "Concurrent edit overwritten")
+        try clean(folder)
+
+        try fm.removeItem(at: cache)
+        try refuses(noOutput) { try compile(": > \"$4\"\n" + saved) }
+        try check(!fm.fileExists(atPath: cache.path), "Empty first output became the live cache")
+        try clean(folder)
+        try refuses("Linked runtime path") {
+            try compile("printf staged > \"$4\"\nln -s ../other/final.redscripts r6/cache/native20/final.redscripts\n" + saved)
+        }
+        try refuses("Linked runtime path") { try compile("exit 9") }
+        try check(try fm.destinationOfSymbolicLink(atPath: cache.path) == "../other/final.redscripts",
+                  "Redirected destination link replaced")
+        try check(try NativeRuntimeFiles.read(other.appendingPathComponent("final.redscripts")) == old,
+                  "File behind redirected destination changed")
+        try clean(folder)
+    }
+
     static func main() throws {
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-cache-upgrade-" + UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
@@ -87,7 +185,9 @@ import Foundation
         try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: vanilla, after: vanilla, vanilla: patch), "2.5.0 backup must not restore on 2.5.1")
         try check(!NativeScriptCacheUpgrade.allowsOriginal(before: old, legacyBackupBefore: patch, after: patch, vanilla: vanilla), "2.5.1 backup must not restore on 2.5.0")
         try refuses("Unknown native script cache") { _ = try NativeScriptCacheUpgrade.vanillaSHA256(for: "2.5.2") }
-        let success = "printf 'compiled fixture' > r6/cache/native20/final.redscripts\nprintf 'Output successfully saved\\n'"
+        try freshCache(parent, gog: false)
+        try freshCache(parent, gog: true)
+        let success = "printf 'compiled fixture' > \"$4\"\nprintf 'Output successfully saved\\n'"
         let unchanged = try fixture(parent, name: "unchanged", compiler: success)
         try refuses("Cannot verify the selected game") {
             try NativeRuntimeLaunch.compile(gameRoot: unchanged.0, resources: unchanged.1, inherited: [:])
@@ -109,7 +209,7 @@ import Foundation
         try refuses("did not confirm a fresh native cache") {
             try compileFixture(gameRoot: missing.0, resources: missing.1, inherited: [:])
         }
-        let unconfirmed = try fixture(parent, name: "unconfirmed-output", compiler: "printf 'compiled fixture' > r6/cache/native20/final.redscripts")
+        let unconfirmed = try fixture(parent, name: "unconfirmed-output", compiler: "printf 'compiled fixture' > \"$4\"")
         try refuses("did not confirm a fresh native cache") {
             try compileFixture(gameRoot: unconfirmed.0, resources: unconfirmed.1, inherited: [:])
         }

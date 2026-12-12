@@ -38,6 +38,61 @@ enum NativeScriptCacheUpgrade {
         if after == before { return before == vanilla || !stockHashes.values.contains(before) }
         return legacyBackupBefore == vanilla && after == vanilla
     }
+
+    // SCC may produce identical bytes on successive runs. Give each invocation
+    // its own output path so an existing cache can never satisfy this check.
+    fileprivate static func publish(gameRoot: URL, compile: (URL) throws -> String) throws {
+        let cache = try NativeRuntimeFiles.checked(gameRoot, NativeRuntimeManifest.cachePath)
+        let folder = cache.deletingLastPathComponent(), name = cache.lastPathComponent
+        let directory = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        try NativeRuntimeFiles.require(directory >= 0, "Cannot open the native script cache directory.")
+        defer { close(directory) }
+        func destination() throws -> stat? {
+            var file = stat()
+            let status = fstatat(directory, name, &file, AT_SYMLINK_NOFOLLOW)
+            if status < 0 && errno == ENOENT { return nil }
+            try NativeRuntimeFiles.require(status == 0 && file.st_mode & S_IFMT == S_IFREG && file.st_nlink == 1,
+                "Invalid native script cache destination.")
+            return file
+        }
+        let previous = try destination()
+        let temporary = ".native-scc-\(UUID().uuidString.lowercased()).redscripts"
+        let scratch = folder.appendingPathComponent(temporary)
+        var entry = stat()
+        try NativeRuntimeFiles.require(fstatat(directory, temporary, &entry, AT_SYMLINK_NOFOLLOW) < 0 && errno == ENOENT,
+            "Cannot use a fresh native script cache path.")
+        defer {
+            // Clean up relative to the original directory even if it moved.
+            if unlinkat(directory, temporary, 0) != 0 && errno != ENOENT {
+                _ = unlinkat(directory, temporary, AT_REMOVEDIR)
+            }
+        }
+        let message = try compile(scratch)
+        _ = try NativeRuntimeFiles.checked(gameRoot, NativeRuntimeManifest.cachePath)
+        var held = stat(), named = stat()
+        try NativeRuntimeFiles.require(fstat(directory, &held) == 0 && lstat(folder.path, &named) == 0 &&
+            held.st_dev == named.st_dev && held.st_ino == named.st_ino,
+            "The native script cache directory changed during compilation.")
+        let current = try destination()
+        try NativeRuntimeFiles.require(previous?.st_dev == current?.st_dev && previous?.st_ino == current?.st_ino &&
+            previous?.st_size == current?.st_size &&
+            previous?.st_ctimespec.tv_sec == current?.st_ctimespec.tv_sec &&
+            previous?.st_ctimespec.tv_nsec == current?.st_ctimespec.tv_nsec,
+            "The native script cache changed during compilation.")
+        let valid = try NativeRuntimeFiles.withFile(scratch, maximum: 512 * 1024 * 1024) { fd, size in
+            var opened = stat()
+            return size > 0 && fsync(fd) == 0 && fstat(fd, &opened) == 0 &&
+                fstatat(directory, temporary, &entry, AT_SYMLINK_NOFOLLOW) == 0 &&
+                opened.st_dev == entry.st_dev && opened.st_ino == entry.st_ino
+        }
+        try NativeRuntimeFiles.require(message.contains("Output successfully saved") && valid == true,
+            "The script compiler did not confirm a fresh native cache; launch was refused.")
+        // No fallible checks after publication. Failed compiles leave the last
+        // cache intact. A first compile cannot overwrite a concurrently added file.
+        let flags = previous == nil ? UInt32(RENAME_EXCL) : 0
+        try NativeRuntimeFiles.require(renameatx_np(directory, temporary, directory, name, flags) == 0,
+            "Cannot publish the fresh native script cache.")
+    }
 }
 
 enum NativeRuntimeSidecars {
@@ -339,17 +394,19 @@ enum NativeRuntimeLaunch {
             relativeRoots: ["r6/scripts", "r6/config/redsUserHints"] + manifest.scriptRoots)
         let sources = try NativeRuntimeFiles.checked(gameRoot, "r6/scripts")
         try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
-        let cache = try NativeRuntimeFiles.checked(gameRoot, NativeRuntimeManifest.cachePath)
         let pathList = try NativeRuntimeFiles.checked(gameRoot, "r6/cache/native20/runtime-script-paths.txt")
         let paths = try manifest.scriptRoots.map { try NativeRuntimeFiles.checked(gameRoot, $0).path }.joined(separator: "\n") + "\n"
         try NativeRuntimeFiles.write(Data(paths.utf8), to: pathList)
-        let output = try run(executable: NativeRuntimeFiles.checked(gameRoot, "engine/tools/scc"),
-            arguments: ["-compile", sources.path, "-outputCacheFile", cache.path, "-compilePathsFile", pathList.path],
-            directory: gameRoot, environment: environment)
-        let after = try NativeRuntimeFiles.read(original).map(NativeRuntimeFiles.hash)
-        try NativeRuntimeFiles.require(NativeScriptCacheUpgrade.allowsOriginal(before: before, legacyBackupBefore: legacyBackupBefore, after: after, vanilla: vanilla),
-            "The compiler changed the original game script cache unexpectedly; launch was refused.")
-        try NativeRuntimeFiles.require(output.contains("Output successfully saved") && NativeRuntimeFiles.read(cache) != nil, "The script compiler did not confirm a fresh native cache; launch was refused.")
+        try NativeScriptCacheUpgrade.publish(gameRoot: gameRoot) { output in
+            let message = try run(executable: NativeRuntimeFiles.checked(gameRoot, "engine/tools/scc"),
+                arguments: ["-compile", sources.path, "-outputCacheFile", output.path, "-compilePathsFile", pathList.path],
+                directory: gameRoot, environment: environment)
+            let after = try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, "r6/cache/final.redscripts"))
+                .map(NativeRuntimeFiles.hash)
+            try NativeRuntimeFiles.require(NativeScriptCacheUpgrade.allowsOriginal(before: before, legacyBackupBefore: legacyBackupBefore, after: after, vanilla: vanilla),
+                "The compiler changed the original game script cache unexpectedly; launch was refused.")
+            return message
+        }
     }
     static func run(executable: URL, arguments: [String], directory: URL, environment: [String: String]) throws -> String {
         let bytes = try NativeRuntimeCommand.run(executable, arguments: arguments, directory: directory,
