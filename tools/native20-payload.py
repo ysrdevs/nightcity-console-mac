@@ -242,6 +242,13 @@ def verify_bundle(resources):
     for plugin in ('ArchiveXL', 'TweakXL', 'Codeware', 'ModSettings', 'input_loader'):
         if f'red4ext/plugins/{plugin}/{plugin}.dylib' not in other:
             raise ValueError('Missing framework in dual player package: ' + plugin)
+    if 'red4ext/config.ini' not in other:
+        raise ValueError('Missing loader configuration in the player package')
+    for profile in (steam, gog):
+        modes = {entry['path']: entry['mode'] for entry in profile['files']}
+        for path in ('engine/tools/scc', 'red4ext/bin/red4ext_plugin_check'):
+            if modes.get(path) != 0o755:
+                raise ValueError('Missing or non-executable player tool: ' + path)
     for name in ('red4ext/RED4ext.dylib', 'red4ext/plugins/NightCityRuntime/NightCityRuntime.dylib',
                  'red4ext/bin/x64/cyberpunk2077_addresses.json'):
         if primary[name] == other[name]:

@@ -97,6 +97,7 @@ struct NativeRuntimeManifest: Codable {
     var payloadPrefix: String {
         storeBundleID == Self.gogBundleID ? "native20-gog/payload/" : "native20/payload/"
     }
+    static let launchTools: Set<String> = ["engine/tools/scc", "red4ext/bin/red4ext_plugin_check"]
     static let runtimePath = "red4ext/plugins/NightCityRuntime/NightCityRuntime.dylib"
     static let frontendPath = "red4ext/NightCityFrontend.dylib"
     static let dataPath = "red4ext/nightcity-native20"
@@ -146,6 +147,13 @@ struct NativeRuntimeManifest: Codable {
             .map { "red4ext/plugins/\($0)/\($0).dylib" }
         try NativeRuntimeFiles.require(primary.keys == selected.keys && Set(required).isSubset(of: selected.keys),
             "Incomplete GOG package. Both profiles must contain the same framework and script files.")
+        try NativeRuntimeFiles.require(selected["red4ext/config.ini"] != nil, "Missing loader configuration in the player package.")
+        for profile in [steam, self] {
+            for tool in Self.launchTools.sorted() {
+                try NativeRuntimeFiles.require(profile.files.contains { $0.path == tool && $0.mode == 0o755 },
+                    "Missing or non-executable launch tool in the player package: \(tool)")
+            }
+        }
         for name in ["red4ext/RED4ext.dylib", Self.runtimePath, Self.databasePath] {
             try NativeRuntimeFiles.require(primary[name] != selected[name],
                 "The GOG package duplicates a Steam component at \(name).")

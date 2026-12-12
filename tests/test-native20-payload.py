@@ -53,7 +53,7 @@ class PayloadTests(unittest.TestCase):
     def write_manifest(self):
         (self.root / 'manifest.json').write_text(json.dumps(self.manifest))
 
-    def make_dual_fixture(self, omit=None, prepared=True):
+    def make_dual_fixture(self, omit=None, prepared=True, checker=0o755):
         secondary = self.resources / 'native20-gog'
         shutil.copytree(self.root / "payload", secondary / "payload")
         for store, root in [('steam', self.root), ('gog', secondary)]:
@@ -65,6 +65,20 @@ class PayloadTests(unittest.TestCase):
                     with path.open('ab') as f:
                         f.write(b'store-specific')
                     item['sha256'] = P.digest(path)
+            key = 'red4ext/config.ini'
+            file = root / 'payload' / key
+            file.write_bytes(b'[General]\n')
+            profile['files'].append({'path': key, 'mode': 0o644, 'sha256': P.digest(file)})
+            if key in profile['retiredFiles']:
+                profile['previousFiles'][key] = profile['retiredFiles'].pop(key)
+            if checker is not None:
+                key = 'red4ext/bin/red4ext_plugin_check'
+                file = root / 'payload' / key
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b'\xcf\xfa\xed\xfechecker')
+                profile['files'].append({'path': key, 'mode': checker, 'sha256': P.digest(file)})
+                if key in profile['retiredFiles']:
+                    profile['previousFiles'][key] = profile['retiredFiles'].pop(key)
             image, text = P.STORE_IMAGES[store]
             profile['gameVersion'] = '2.5.1'
             profile['requiresPreparedPackages'] = prepared
@@ -89,6 +103,16 @@ class PayloadTests(unittest.TestCase):
             profile['previousFiles'][name] = profile['retiredFiles'].pop(name)
             (root / 'manifest.json').write_text(json.dumps(profile))
         return secondary
+
+    def test_dual_profile_blocks_missing_checker(self):
+        self.make_dual_fixture(checker=None)
+        with self.assertRaisesRegex(ValueError, 'non-executable player tool'):
+            P.verify_bundle(self.resources)
+
+    def test_dual_profile_blocks_nonexecutable_tools(self):
+        self.make_dual_fixture(checker=0o644)
+        with self.assertRaisesRegex(ValueError, 'non-executable player tool'):
+            P.verify_bundle(self.resources)
 
     def test_dual_profile_blocks_partial_frameworks(self):
         self.make_dual_fixture(omit="Codeware")

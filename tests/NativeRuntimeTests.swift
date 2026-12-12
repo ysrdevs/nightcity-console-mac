@@ -3,9 +3,9 @@ import Darwin
 
 @main struct NativeRuntimeTests {
     static var checks = 0
-    static func check(_ test: @autoclosure () throws -> Bool, _ message: String = "check failed") throws {
+    static func check(_ test: @autoclosure () throws -> Bool, _ message: String = "check failed", file: StaticString = #fileID, line: UInt = #line) throws {
         checks += 1
-        if try !test() { throw NativeRuntimeError(message: message) }
+        if try !test() { throw NativeRuntimeError(message: "\(message) at \(file) line \(line)") }
     }
     static func refuses(_ message: String = "", _ operation: () throws -> Void) throws {
         checks += 1
@@ -32,7 +32,7 @@ import Darwin
     struct Fixture {
         let root: URL, game: URL, resources: URL
         var manifest: NativeRuntimeManifest
-        init(_ parent: URL, _ name: String, version: String = "2.5.0", databaseVersion: String? = nil, databaseUUID: String? = nil, rows: [[String: Any]]? = nil) throws {
+        init(_ parent: URL, _ name: String, version: String = "2.5.0", databaseVersion: String? = nil, databaseUUID: String? = nil, rows: [[String: Any]]? = nil, includeChecker: Bool = false) throws {
             root = parent.appendingPathComponent(name); game = root.appendingPathComponent("game"); resources = root.appendingPathComponent("resources")
             var binary = NativeRuntimeTests.image()
             if version == "2.5.1" { binary[40] ^= 1; binary[257] ^= 1 }
@@ -40,7 +40,7 @@ import Darwin
             try NativeRuntimeFiles.write(binary, to: game.appendingPathComponent("Cyberpunk2077.app/Contents/MacOS/Cyberpunk2077"))
             var files: [NativeRuntimeManifest.File] = []
             for path in ["red4ext/RED4ext.dylib", NativeRuntimeManifest.frontendPath, NativeRuntimeManifest.runtimePath,
-                         "engine/tools/scc", "engine/tools/libscc_lib.dylib", "red4ext/plugins/NightCityRuntime/scripts/NativeSession/Session.reds"] {
+                         "engine/tools/scc", "engine/tools/libscc_lib.dylib", "red4ext/plugins/NightCityRuntime/scripts/NativeSession/Session.reds"] + (includeChecker ? ["red4ext/bin/red4ext_plugin_check"] : []) {
                 let bytes = Data(("fixture:" + path).utf8)
                 try NativeRuntimeFiles.write(bytes, to: resources.appendingPathComponent("native20/payload/" + path))
                 files.append(.init(path: path, sha256: NativeRuntimeFiles.hash(bytes), mode: 0o755))
@@ -220,7 +220,7 @@ import Darwin
         let gog = try prepare(corrected)
         try refuses("Incomplete GOG package") { try gog.validateGOGPair(steam: steam) }
         try refuses("matching Steam and GOG") { try steam.validateGOGPair(steam: gog) }
-        func player(_ profile: M, distinct: Set<String> = [], prepared: Bool = true) throws -> M {
+        func player(_ profile: M, distinct: Set<String> = [], prepared: Bool = true, checker: Int? = 0o755) throws -> M {
             var files = profile.files.map { file in
                 distinct.contains(file.path)
                     ? M.File(path: file.path, sha256: NativeRuntimeFiles.hash(Data(("variant:" + file.path).utf8)), mode: file.mode)
@@ -229,6 +229,11 @@ import Darwin
             for plugin in ["ArchiveXL", "TweakXL", "Codeware", "ModSettings", "input_loader"] {
                 let path = "red4ext/plugins/\(plugin)/\(plugin).dylib"
                 files.append(.init(path: path, sha256: NativeRuntimeFiles.hash(Data(path.utf8)), mode: 0o755))
+            }
+            files.append(.init(path: "red4ext/config.ini", sha256: NativeRuntimeFiles.hash(Data("config".utf8)), mode: 0o644))
+            if let checker {
+                files.append(.init(path: "red4ext/bin/red4ext_plugin_check",
+                                   sha256: NativeRuntimeFiles.hash(Data("checker".utf8)), mode: checker))
             }
             let result = M(schema: profile.schema, backend: profile.backend, gameVersion: profile.gameVersion,
                 executable: profile.executable, files: files, injectedDylibs: profile.injectedDylibs, scriptRoots: profile.scriptRoots,
@@ -240,6 +245,12 @@ import Darwin
         let separate: Set<String> = ["red4ext/RED4ext.dylib", M.runtimePath]
         let complete = try player(gog, distinct: separate)
         try complete.validateGOGPair(steam: primary)
+        try refuses("non-executable launch tool") {
+            try player(gog, distinct: separate, checker: 0o644).validateGOGPair(steam: primary)
+        }
+        try refuses("non-executable launch tool") {
+            try player(gog, distinct: separate, checker: nil).validateGOGPair(steam: player(steam, checker: nil))
+        }
         for name in separate {
             try refuses("duplicates a Steam component") {
                 try player(gog, distinct: separate.subtracting([name])).validateGOGPair(steam: primary)
@@ -282,10 +293,43 @@ import Darwin
         try refuses("storefront mismatch") { try sample.install() }
     }
 
+    static func verifyLaunchTools(_ parent: URL) throws {
+        let fixture = try Fixture(parent, "tools", version: "2.5.1", includeChecker: true)
+        let fm = FileManager.default
+        try fixture.install()
+        let checker = "red4ext/bin/red4ext_plugin_check"
+        let checkerURL = fixture.game.appendingPathComponent(checker)
+        // Stop the removal after the checker disappears, before the receipt
+        // is removed. Recovery must put back a runnable checker.
+        try refuses("game started during uninstall") {
+            try NativeRuntimeInstallation.remove(gameRoot: fixture.game,
+                gameClosed: { fm.fileExists(atPath: checkerURL.path) })
+        }
+        try check(fm.isExecutableFile(atPath: checkerURL.path), "checker no longer executable after rollback")
+        try check(fixture.current())
+        for path in [checker, "engine/tools/scc"] {
+            let tool = fixture.game.appendingPathComponent(path)
+            let bytes = try fixture.read(path)
+            try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: tool.path)
+            try check(!fixture.current(), "non-executable tool was considered current")
+            try fixture.install()
+            try check(fixture.current() && fm.isExecutableFile(atPath: tool.path))
+            try check(fixture.read(path) == bytes)
+        }
+        let docsOnly = try Fixture(parent, "docs-only", version: "2.5.1")
+        try docsOnly.write("red4ext/plugins/README.txt", "foreign information")
+        try check(NativeRuntimeLaunch.stagePluginScripts(gameRoot: docsOnly.game, inherited: [:]).isEmpty)
+        try check(docsOnly.read("red4ext/plugins/README.txt") == Data("foreign information".utf8))
+        try fixture.write(checker, "external edit")
+        try refuses("unrecognized or edited") { try fixture.install() }
+        try check(fixture.read(checker) == Data("external edit".utf8) && !fm.isExecutableFile(atPath: checkerURL.path))
+    }
+
     static func main() throws {
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent("nightcity-native-runtime-tests-" + UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: parent) }
+        try verifyLaunchTools(parent)
         try verifyImageReads(parent)
         try verifyProfiles(parent)
         try verifyDualProfile(parent)

@@ -279,6 +279,10 @@ enum NativeRuntimeLaunch {
         var sources: [String: URL] = [:], accepted: [String: URL] = [:], refused: [String] = []
         for name in (try fm.contentsOfDirectory(atPath: plugins.path)).sorted() where !name.hasPrefix(".") {
             let directory = try NativeRuntimeFiles.checked(gameRoot, "red4ext/plugins/" + name)
+            // Some mod archives include documentation beside plugin directories.
+            // checked() still rejects links before any directory traversal.
+            var isDirectory: ObjCBool = false
+            guard fm.fileExists(atPath: directory.path, isDirectory: &isDirectory), isDirectory.boolValue else { continue }
             let scripts = directory.appendingPathComponent("Scripts")
             // Runtime scripts are supplied separately with compilePathsFile.
             if name != "NightCityRuntime" && fm.fileExists(atPath: scripts.path) { sources[name] = scripts }

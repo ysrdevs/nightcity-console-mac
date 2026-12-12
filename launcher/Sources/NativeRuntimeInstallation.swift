@@ -38,12 +38,21 @@ enum NativeRuntimeInstallation {
         try inspect(gameRoot: gameRoot, resources: resources).current
     }
 
+    // A byte-for-byte match alone cannot run a compiler or plugin checker.
+    // Only restore execute permission for a known, digest-verified tool.
+    private static func runnable(_ entry: NativeRuntimeManifest.File, at url: URL) -> Bool {
+        entry.mode != 0o755 || !NativeRuntimeManifest.launchTools.contains(entry.path) ||
+            FileManager.default.isExecutableFile(atPath: url.path)
+    }
+
     static func inspect(gameRoot: URL, resources: URL) throws -> (manifest: NativeRuntimeManifest, current: Bool) {
         let (manifest, digest) = try NativeRuntimeManifest.load(resources: resources, forGame: gameRoot)
         if try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, pendingPath), maximum: 2 * 1024 * 1024) != nil { return (manifest, false) }
         guard let receipt = try receipt(gameRoot), receipt.manifestSHA256 == digest && receipt.files == Dictionary(uniqueKeysWithValues: manifest.files.map { ($0.path, $0.sha256) }) else { return (manifest, false) }
         for file in manifest.files {
-            guard let bytes = try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, file.path)), NativeRuntimeFiles.hash(bytes) == file.sha256 else { return (manifest, false) }
+            let target = try NativeRuntimeFiles.checked(gameRoot, file.path)
+            guard let bytes = try NativeRuntimeFiles.read(target), NativeRuntimeFiles.hash(bytes) == file.sha256,
+                  runnable(file, at: target) else { return (manifest, false) }
         }
         return (manifest, true)
     }
@@ -73,8 +82,9 @@ enum NativeRuntimeInstallation {
                 let target = try NativeRuntimeFiles.checked(gameRoot, path)
                 let existing = try NativeRuntimeFiles.read(target), before = existing.map(NativeRuntimeFiles.hash)
                 let after = desired[path]?.sha256
-                if before == after { continue }
-                if let before {
+                if before == after {
+                    guard let entry = desired[path], !runnable(entry, at: target) else { continue }
+                } else if let before {
                     let accepted = prior?.files[path] == before || manifest.previousFiles[path]?.contains(before) == true || manifest.retiredFiles[path]?.contains(before) == true
                     try NativeRuntimeFiles.require(accepted, "Kept an unrecognized or edited file: \(path). Back it up and move it outside the game folder before installing; no native files were changed.")
                 }
@@ -107,6 +117,10 @@ enum NativeRuntimeInstallation {
                             bytes = payload
                         }
                         try NativeRuntimeFiles.write(bytes, to: target, mode: change.mode)
+                        if let entry = desired[change.path] {
+                            try NativeRuntimeFiles.require(runnable(entry, at: target),
+                                "Cannot run \(change.path) on this volume. Check the game folder permissions.")
+                        }
                     } else if change.before != nil { try FileManager.default.removeItem(at: target) }
                     try didApply?(index)
                 }
@@ -130,7 +144,7 @@ enum NativeRuntimeInstallation {
             for (path, expected) in prior.files.sorted(by: { $0.key < $1.key }) {
                 guard let bytes = try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, path)) else { continue }
                 try NativeRuntimeFiles.require(NativeRuntimeFiles.hash(bytes) == expected, "Uninstall kept an edited native file: \(path)")
-                changes.append(Change(path: path, before: expected, after: nil, mode: path.hasSuffix(".dylib") || path == "engine/tools/scc" ? 0o755 : 0o644, backup: "\(backupPath)/\(id)/\(changes.count)"))
+                changes.append(Change(path: path, before: expected, after: nil, mode: path.hasSuffix(".dylib") || NativeRuntimeManifest.launchTools.contains(path) ? 0o755 : 0o644, backup: "\(backupPath)/\(id)/\(changes.count)"))
             }
             guard let receiptBytes = try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, receiptPath)) else { throw NativeRuntimeError(message: "Native installation receipt changed during uninstall.") }
             changes.append(Change(path: receiptPath, before: NativeRuntimeFiles.hash(receiptBytes), after: nil, mode: 0o600, backup: "\(backupPath)/\(id)/\(changes.count)"))
