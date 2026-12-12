@@ -228,6 +228,7 @@ import Darwin
             let selected = try M.load(resources: sample.resources, forGame: actual)
             try check(selected.0.storeBundleID == M.gogBundleID)
             try check(selected.1 == NativeRuntimeFiles.hash(Data(contentsOf: url)))
+            try verifyGOGTransaction(parent, source: actual, profile: gog, database: corrected)
             _ = try prepare(steamDB)
             try refuses("address database") { _ = try M.load(resources: sample.resources, forGame: actual) }
         }

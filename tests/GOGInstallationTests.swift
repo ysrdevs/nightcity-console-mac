@@ -1,6 +1,163 @@
 import Foundation
 
 extension NativeRuntimeTests {
+    // Opt-in through verifyDualProfile. Only reads stock files from source.
+    // All installer calls below receive a new, disposable game root. No
+    // executable payload, signing, session startup or gameplay is involved.
+    static func verifyGOGTransaction(_ parent: URL, source: URL, profile: NativeRuntimeManifest,
+                                     database: Data) throws {
+        typealias Files = NativeRuntimeFiles
+        typealias Install = NativeRuntimeInstallation
+        typealias M = NativeRuntimeManifest
+        typealias GOG = GOGInstallation
+        let fm = FileManager.default
+        let source = source.standardizedFileURL.resolvingSymlinksInPath()
+        try check(!parent.path.hasPrefix(source.path + "/") && parent.path != source.path)
+        let fixture = try Fixture(parent, "GOG offline transaction", version: "2.5.1")
+        defer { try? fm.removeItem(at: fixture.root) }
+        let root = fixture.game
+        let stock = GOG.mac251
+        let edition = try stock.inspect(root: source)
+        func copyStock(_ path: String) throws {
+            try autoreleasepool {
+                let from = try Files.checked(source, path)
+                guard let bytes = try Files.read(from, maximum: 256 * 1024 * 1024) else {
+                    throw NativeRuntimeError(message: "Missing stock input: \(path)")
+                }
+                let to = try Files.checked(root, path)
+                try Files.write(bytes, to: to, mode: 0o600)
+                try check(!fm.isExecutableFile(atPath: to.path))
+            }
+        }
+        func copyCatalog(_ product: String) throws {
+            for suffix in [".info", ".hashdb"] { try copyStock(M.galaxyCatalog(product) + suffix) }
+        }
+        // Preflight checks archive sizes only. Confirm sparse allocation on
+        // the first small file before creating any multi-gigabyte stand-ins.
+        func sparse(_ archives: [String: Int]) throws {
+            for (path, length) in archives.sorted(by: { $0.value < $1.value }) {
+                let to = try Files.checked(root, path)
+                try Files.write(Data(), to: to)
+                let handle = try FileHandle(forWritingTo: to)
+                defer { try? handle.close() }
+                try handle.truncate(atOffset: UInt64(length))
+                var details = stat()
+                try check(fstat(handle.fileDescriptor, &details) == 0 && details.st_size == length &&
+                          details.st_blocks * 512 < length, "Fixture volume does not support sparse archives")
+            }
+        }
+        try copyCatalog(M.galaxyBase)
+        for path in [GOG.binary, "Cyberpunk2077.app/Contents/Info.plist", GOG.baseMarker] + stock.baseFiles.keys.sorted() {
+            try copyStock(path)
+        }
+        try sparse(stock.baseArchives)
+        try check(stock.inspect(root: root) == .base)
+        if edition == .expansion {
+            try copyCatalog(M.galaxyExpansion)
+            try copyStock(GOG.expansionDB)
+            try copyStock(GOG.dlcMarker)
+            try sparse(stock.expansionArchives)
+        }
+        try check(stock.inspect(root: root) == edition)
+
+        let manifestURL = fixture.resources.appendingPathComponent(M.gogManifestRelative)
+        func publish(_ revision: String) throws -> String {
+            let entries = try profile.files.map { entry -> M.File in
+                let data = entry.path == M.databasePath ? database : Data("inert:\(revision):\(entry.path)".utf8)
+                let to = try Files.checked(fixture.resources, profile.payloadPrefix + entry.path)
+                try Files.write(data, to: to, mode: 0o644)
+                return .init(path: entry.path, sha256: Files.hash(data), mode: 0o644)
+            }
+            let updated = M(schema: profile.schema, backend: profile.backend, gameVersion: profile.gameVersion,
+                            executable: profile.executable, files: entries, injectedDylibs: profile.injectedDylibs,
+                            scriptRoots: profile.scriptRoots, environment: profile.environment, previousFiles: [:],
+                            retiredFiles: [:], requiresPreparedPackages: true)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let bytes = try encoder.encode(updated)
+            try Files.write(bytes, to: manifestURL)
+            return Files.hash(bytes)
+        }
+        func snapshot() throws -> [String: String] {
+            var result = [String: String]()
+            for file in profile.files {
+                if let bytes = try fixture.read(file.path) {
+                    try check(!fm.isExecutableFile(atPath: root.appendingPathComponent(file.path).path))
+                    result[file.path] = Files.hash(bytes)
+                }
+            }
+            return result
+        }
+        func plan() throws -> NativeRuntimeLaunch.Plan {
+            try NativeRuntimeLaunch.plan(gameRoot: root, resources: fixture.resources,
+                                         inherited: ["SteamAppId": "test", "steam_appid": "test"], recordPerformance: false)
+        }
+        let userFile = "r6/scripts/UserMod/Keep.reds"
+        try fixture.write(userFile, "player file")
+        let first = try publish("v1")
+        try check(!fixture.current())
+        try refuses("fixture stop") {
+            try fixture.install { index in
+                if index == 1 { throw NativeRuntimeError(message: "fixture stop during initial install") }
+            }
+        }
+        try check(snapshot().isEmpty && fixture.read(Install.receiptPath) == nil && fixture.read(Install.pendingPath) == nil)
+        try fixture.install()
+        try check(fixture.current() && Install.matchingReceipt(gameRoot: root, resources: fixture.resources))
+        let installed = try snapshot()
+        guard let receiptBytes = try fixture.read(Install.receiptPath) else {
+            throw NativeRuntimeError(message: "No receipt after GOG install")
+        }
+        let receipt = try JSONDecoder().decode(Install.Receipt.self, from: receiptBytes)
+        try check(receipt.schema == 1 && receipt.manifestSHA256 == first && receipt.files == installed)
+        try check(installed.count == profile.files.count && installed[M.databasePath] == Files.hash(database))
+        let launch = try plan()
+        try check(launch.executable.path == root.appendingPathComponent(GOG.binary).path)
+        try check(!launch.environment.keys.contains { $0.lowercased().hasPrefix("steam") })
+        try check(fixture.read("steam_appid.txt") == nil)
+        // A valid receipt cannot make a stale GOG marker safe to launch.
+        let marker = edition == .expansion ? GOG.dlcMarker : GOG.baseMarker
+        let stale = Data(repeating: 0, count: 16)
+        try Files.write(stale, to: root.appendingPathComponent(marker))
+        try refuses("GOG content mismatch") { _ = try plan() }
+        try refuses("GOG content mismatch") { try fixture.install() }
+        try check(fixture.read(marker) == stale && fixture.read(Install.receiptPath) == receiptBytes)
+        try copyStock(marker)
+        guard let original = try fixture.read(M.runtimePath) else {
+            throw NativeRuntimeError(message: "Missing fixture runtime after GOG install")
+        }
+        try fixture.write(M.runtimePath, "edited")
+        try check(!fixture.current())
+        try refuses("incomplete or changed") { _ = try plan() }
+        try refuses("unrecognized or edited") { try fixture.install() }
+        try refuses("kept an edited") { try Install.remove(gameRoot: root, gameClosed: { true }) }
+        try check(fixture.read(M.runtimePath) == Data("edited".utf8))
+        try Files.write(original, to: root.appendingPathComponent(M.runtimePath), mode: 0o644)
+        try check(fixture.current())
+
+        // Interrupt an upgrade after all payload files AND the receipt change.
+        let second = try publish("v2")
+        try check(first != second && !(try fixture.current()))
+        try refuses("fixture stop") {
+            try fixture.install { _ in
+                if try fixture.read(Install.receiptPath) != receiptBytes {
+                    throw NativeRuntimeError(message: "fixture stop after receipt replacement")
+                }
+            }
+        }
+        try check(fixture.read(Install.pendingPath) == nil && fixture.read(Install.receiptPath) == receiptBytes)
+        try check(snapshot() == installed)
+        try fixture.install()
+        try check(fixture.current() && snapshot() != installed)
+        try Install.remove(gameRoot: root, gameClosed: { true })
+        try check(!fixture.current() && snapshot().isEmpty && fixture.read(Install.receiptPath) == nil)
+        try check(fixture.read(Install.pendingPath) == nil && fixture.read(userFile) == Data("player file".utf8))
+        try check(stock.inspect(root: root) == edition)
+        try fm.removeItem(at: fixture.root)
+        try check(!fm.fileExists(atPath: fixture.root.path))
+        print("GOG \(edition.rawValue) transaction passed with stock identity inputs, sparse archives and inert payload.")
+    }
+
     static func verifyLaunchRoute(_ parent: URL) throws {
         typealias Manifest = NativeRuntimeManifest
         typealias Launch = NativeRuntimeLaunch
