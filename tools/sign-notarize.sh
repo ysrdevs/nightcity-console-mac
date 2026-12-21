@@ -16,6 +16,7 @@ APP="build/NightCity Console.app"
 BUILD_APP=1
 SIGN_ONLY=0
 SKIP_SIGNING=0
+PRESERVE_NATIVE=0
 OUTPUT_DIR="dist"
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -24,12 +25,15 @@ while [ "$#" -gt 0 ]; do
       APP="$2"; BUILD_APP=0; shift 2 ;;
     --sign-only) SIGN_ONLY=1; shift ;;
     --skip-signing) SKIP_SIGNING=1; shift ;;
+    --preserve-native-signatures) PRESERVE_NATIVE=1; shift ;;
     --output-dir)
       [ "$#" -ge 2 ] || { echo "--output-dir requires a path" >&2; exit 1; }
       OUTPUT_DIR="$2"; shift 2 ;;
-    *) echo "Usage: $0 [--existing-app path] [--sign-only | --skip-signing] [--output-dir path]" >&2; exit 1 ;;
+    *) echo "Usage: $0 [--existing-app path] [--sign-only | --skip-signing] [--preserve-native-signatures] [--output-dir path]" >&2; exit 1 ;;
   esac
 done
+[ "$SKIP_SIGNING" = 0 ] || [ "$PRESERVE_NATIVE" = 0 ] \
+  || { echo "--skip-signing already preserves all signatures." >&2; exit 1; }
 [ "$SKIP_SIGNING" = 0 ] || { [ "$BUILD_APP" = 0 ] && [ "$SIGN_ONLY" = 0 ]; } \
   || { echo "--skip-signing requires --existing-app and cannot use --sign-only" >&2; exit 1; }
 # Use one spelling for verification, find output and the exact legacy skip list.
@@ -96,6 +100,13 @@ while IFS= read -r legacy; do
   printf '%s\n' "$LEGACY_INFO" | grep -q '^Timestamp=' \
     || { echo "Pinned legacy file lacks secure timestamp: $legacy" >&2; exit 1; }
 done < "$PRESERVED_LEGACY"
+# Some 2.5.1 binaries pin the exact signed bytes of their dependencies.
+# Keep only the preverified, complete two-store set. SCC, the checker and
+# managed apphosts continue through their original signing paths.
+if [ "$PRESERVE_NATIVE" = 1 ]; then
+  python3 tools/preserve-native-signatures.py "$APP" "$SIGN_IDENTITY" > "$SIGN_WORK/native-before"
+  cut -f2 "$SIGN_WORK/native-before" >> "$PRESERVED_LEGACY"
+fi
 cat > "$NCTOOL_ENTS" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -148,6 +159,11 @@ if [ -f "$APP/Contents/Resources/native20-gog/manifest.json" ]; then
 fi
 codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
+if [ "$PRESERVE_NATIVE" = 1 ]; then
+  python3 tools/preserve-native-signatures.py "$APP" "$SIGN_IDENTITY" > "$SIGN_WORK/native-after"
+  cmp "$SIGN_WORK/native-before" "$SIGN_WORK/native-after" \
+    || { echo "Pre-signed native dependencies changed during app signing." >&2; exit 1; }
+fi
 python3 tools/verify-release-bundle.py "$APP"
 fi
 if [ "$SIGN_ONLY" = 1 ]; then
