@@ -233,6 +233,17 @@ import Darwin
         }
         let old = try Fixture(parent, "old-profile")
         let patch = try Fixture(parent, "patch-profile", version: "2.5.1")
+        let badLogs = try Fixture(parent, "redirected-logs", version: "2.5.1")
+        let fm = FileManager.default
+        let logs = badLogs.game.appendingPathComponent("red4ext/logs")
+        try fm.createDirectory(at: logs.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: logs, withDestinationURL: parent)
+        try refuses("ordinary framework directory") { try badLogs.install() }
+        try check(badLogs.read(NativeRuntimeInstallation.receiptPath) == nil)
+        let badInput = try Fixture(parent, "config-file", version: "2.5.1")
+        try badInput.write("engine/config/platform/mac", "player file")
+        try refuses("ordinary framework directory") { try badInput.install() }
+        try check(badInput.read("engine/config/platform/mac") == Data("player file".utf8))
         // A mismatched receipt must never authorize a newly updated game.
         try old.install()
         let receipt = try old.read(NativeRuntimeInstallation.receiptPath)
@@ -267,6 +278,13 @@ import Darwin
         try check(!FileManager.default.fileExists(atPath: patch.game.appendingPathComponent("red4ext").path))
         try patch.writeInfo("2.5.1")
         try patch.install()
+        for path in ["red4ext/logs", "engine/config/platform/mac"] {
+            let directory = patch.game.appendingPathComponent(path)
+            try check(directory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true)
+            try patch.write(path + "/sample", "player data")
+            try NativeRuntimeInstallation.prepareFrameworkDirectories(gameRoot: patch.game, manifest: patch.manifest)
+            try check(patch.read(path + "/sample") == Data("player data".utf8))
+        }
         try check(patch.current())
         try check(NativeRuntimeInstallation.matchingReceipt(gameRoot: patch.game, resources: patch.resources))
         let plan = try NativeRuntimeLaunch.plan(gameRoot: patch.game, resources: patch.resources, inherited: [:], recordPerformance: false)

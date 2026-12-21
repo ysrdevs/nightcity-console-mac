@@ -433,6 +433,7 @@ enum NativeRuntimeLaunch {
             try NativeRuntimeFiles.require(intact, "Native runtime files changed during script compilation.")
             try plan.verify(gameRoot, resources, final)
             try NativeRuntimeFiles.require(gameClosed(), "Cyberpunk started while preparing its script cache.")
+            try NativeRuntimeInstallation.prepareFrameworkDirectories(gameRoot: gameRoot, manifest: final)
             plan.binding.storefront.prepareClient(ensureSteam: ensureSteam)
             let process = Process(); process.executableURL = plan.executable; process.arguments = plan.arguments
             process.currentDirectoryURL = gameRoot; process.environment = plan.environment

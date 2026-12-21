@@ -10,6 +10,28 @@ enum NativeRuntimeInstallation {
     struct Change: Codable { let path: String; let before: String?; let after: String?; let mode: Int; let backup: String? }
     struct Journal: Codable { let schema: Int; let id: String; let changes: [Change] }
 
+    // The loader opens its log before the first callback. Input Loader writes
+    // its own settings. Only create directories, never own or replace their files.
+    static func prepareFrameworkDirectories(gameRoot: URL, manifest: NativeRuntimeManifest) throws {
+        guard manifest.gameVersion == "2.5.1" else { return }
+        let flags = O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW
+        for relative in ["red4ext/logs", "engine/config/platform/mac"] {
+            var parent = open(gameRoot.path, flags)
+            try NativeRuntimeFiles.require(parent >= 0, "Cannot open the selected game folder.")
+            defer { close(parent) }
+            for step in relative.split(separator: "/") {
+                let component = String(step)
+                if mkdirat(parent, component, 0o755) != 0 && errno != EEXIST {
+                    throw NativeRuntimeError(message: "Cannot create the framework directory \(relative).")
+                }
+                let next = openat(parent, component, flags)
+                try NativeRuntimeFiles.require(next >= 0, "Expected an ordinary framework directory at \(relative). Check for links or files in its path.")
+                close(parent)
+                parent = next
+            }
+        }
+    }
+
     // Removal is governed by the installed hashes, including after an update
     // invalidates the launch profile. Do not fall back to legacy deletion
     // when a native receipt or pending journal needs attention.
@@ -155,6 +177,7 @@ enum NativeRuntimeInstallation {
             let oldReceiptBytes = try NativeRuntimeFiles.read(NativeRuntimeFiles.checked(gameRoot, receiptPath), maximum: 2 * 1024 * 1024)
             changes.append(Change(path: receiptPath, before: oldReceiptBytes.map(NativeRuntimeFiles.hash), after: NativeRuntimeFiles.hash(receiptBytes), mode: 0o600,
                 backup: oldReceiptBytes == nil ? nil : "\(backupPath)/\(id)/\(changes.count)"))
+            try prepareFrameworkDirectories(gameRoot: gameRoot, manifest: manifest)
             // Finish game preparation under the same lock. A rejected game
             // signature must leave the previous payload and receipt in place.
             if let prepareGame {
