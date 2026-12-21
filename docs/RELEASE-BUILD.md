@@ -22,14 +22,16 @@ The archived baseline ZIP has SHA-256:
 19f83a8546819cf09091bb836e585940eaed23a87447009184249d5d2f031151
 ```
 
-For 2.0, supply the complete prepared native payload in addition to the
+For 2.1.0, supply both prepared 2.5.1 storefront payloads and the pinned EX inputs in addition to the
 compatibility dependencies. The public checkout assembles these binaries; it
 does not build the private native runtime or framework ports.
 
 ```sh
 NIGHTCITY_BUILD_MODE=release \
 NIGHTCITY_RELEASE_INPUTS_DIR=/path/to/verified-compatibility-dependencies \
-NIGHTCITY_NATIVE20_PAYLOAD=/path/to/verified-native20-payload \
+NIGHTCITY_NATIVE20_PAYLOAD=/path/to/verified-steam-251-payload \
+NIGHTCITY_NATIVE20_GOG_PAYLOAD=/path/to/verified-gog-251-payload \
+NIGHTCITY_OPTIONAL_251_SOURCE=/path/to/pinned-251-mod-inputs \
 ./launcher/build-app.sh
 ```
 
@@ -41,9 +43,16 @@ NIGHTCITY_BUILD_MODE=release \
 NIGHTCITY_BASELINE_ZIP=/path/to/NightCity-Console-for-Mac.zip \
 NATIVE25_DIR=/path/to/accepted-prebuilt-2.5/red4ext \
 NCTOOL_PUBLISH_DIR=/path/to/nctool-publish \
-NIGHTCITY_NATIVE20_PAYLOAD=/path/to/verified-native20-payload \
+NIGHTCITY_NATIVE20_PAYLOAD=/path/to/verified-steam-251-payload \
+NIGHTCITY_NATIVE20_GOG_PAYLOAD=/path/to/verified-gog-251-payload \
+NIGHTCITY_OPTIONAL_251_SOURCE=/path/to/pinned-251-mod-inputs \
 ./launcher/build-app.sh
 ```
+
+For a 2.5.1 pair with pinned Developer ID signatures, use the signing script’s
+`--preserve-native-signatures` option. Re-signing an already pinned plugin changes
+its digest and invalidates the loader’s dependency checks. Verify the completed app
+with `tools/verify-release-bundle.py` before testing it.
 
 The native20 directory contains an exact manifest, the game-relative `payload`
 tree, the self-contained original-mod preparation helper and its pinned tool
@@ -74,7 +83,11 @@ development plugins are rejected. Private Input Loader development notes and
 upstream Windows installation instructions are not release inputs. The native
 framework payload remains separate from the optional gameplay packages.
 
-Release staging also deterministically builds Equipment-EX 1.2.9 and
+For 2.5.1, `tools/optional-player-251.py` stages Equipment-EX 1.3.3 and Cyberware-EX
+1.7.2 Extended in `Contents/Resources/optional-mods-251`. The launcher selects the
+matching catalog for the detected game version.
+
+The older compatibility input still includes Equipment-EX 1.2.9 and
 Cyberware-EX 1.5.6 from the pinned MIT inputs under `native25/optional-mods`.
 The two unpacked mod folders, catalogue and license files are copied to
 `Contents/Resources/optional-mods`. The schema 2 catalogue records every bundled
@@ -143,7 +156,7 @@ To sign an already tested local bundle without rebuilding or uploading:
 
 ```sh
 SIGN_IDENTITY='Developer ID Application: Your Name (TEAMID)' \
-./tools/sign-notarize.sh --existing-app 'build/NightCity Console.app' --sign-only
+./tools/sign-notarize.sh --existing-app 'build/NightCity Console.app' --preserve-native-signatures --sign-only
 ```
 
 After testing the signed candidate, preserve its exact signatures when notarizing:

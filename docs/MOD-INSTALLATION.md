@@ -1,7 +1,7 @@
 # Installing mods with NightCity Console
 
-This guide covers the native Apple Silicon Steam build of Cyberpunk 2077.
-The 2.0 native mod-support features below target game **2.5.0**.
+This guide covers NightCity Console 2.1.0 on the native Apple Silicon Steam and GOG editions of Cyberpunk 2077 **2.5.1**.
+Install each edition from its own folder. The launcher chooses the native files for that storefront.
 Keep a separate manual save before adding gameplay mods.
 
 ## Start here
@@ -23,10 +23,9 @@ Changes take effect on the next launch through NightCity Console.
 
 Open **Optional Mods…** in the launcher:
 
-- **Equipment-EX 1.2.9** adds clothing slots and wardrobe outfit management.
-- **Cyberware-EX 1.5.6** adds cyberware slots, including a second operating-system
-  slot. The bundled pack uses the tested default configuration and retains the
-  mod's normal unlock requirements. Extra presets and add-ons are not included.
+- **Equipment-EX 1.3.3** adds clothing slots and wardrobe outfit management.
+- **Cyberware-EX 1.7.2 Extended** adds slots across multiple cyberware areas,
+  including a second operating system. The usual perk and unlock requirements apply.
 
 Both choices start unchecked. Select either or both and click **Install Selected**.
 These packages are included in the app; no separate download is needed.

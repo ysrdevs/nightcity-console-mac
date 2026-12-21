@@ -1,4 +1,15 @@
-# Mod compatibility for NightCity Console 2.0
+# Mod compatibility for NightCity Console
+
+## 2.1.0 candidate on Steam and GOG 2.5.1
+
+Equipment-EX 1.3.3 and Cyberware-EX 1.7.2 Extended are optional installs.
+Private gameplay checks covered wardrobe rendering, outfit changes, extra cyberware slots,
+Virtual Atelier, Creator and flight. The signed candidate still needs the live
+Mansion, Immersive Third Person and save/relaunch checks on each storefront.
+See [installation instructions](MOD-INSTALLATION.md) and the [2.1.0 notes](RELEASE-2.1.0-PUBLIC.md).
+Lua support is limited to the packages and APIs recognized by the launcher.
+
+## Earlier tests on Steam 2.5.0
 
 These checks target Cyberpunk 2077 **2.5.0**, native Apple Silicon Steam.
 They describe tested flows and exact versions, not every feature or combination.

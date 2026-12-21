@@ -1,9 +1,9 @@
 # NightCity Console for Mac
 
 ![macOS arm64](https://img.shields.io/badge/macOS-arm64-black)
-![Cyberpunk 2077](https://img.shields.io/badge/Cyberpunk%202077-2.3.1%20%7C%202.5-yellow)
+![Cyberpunk 2077](https://img.shields.io/badge/Cyberpunk%202077-2.3.1%20%7C%202.5.1-yellow)
 ![License](https://img.shields.io/badge/license-MIT-blue)
-![Status](https://img.shields.io/badge/status-Steam%20supported-green)
+![Status](https://img.shields.io/badge/2.5.1-Steam%20%2B%20GOG-blue)
 
 A native Apple Silicon in-game console, cheat menu, and item browser for Cyberpunk 2077 on macOS. Think Cyber Engine Tweaks, rebuilt from scratch for the native macOS/Apple Silicon build of the game: inject into the running process, resolve REDengine's runtime type system, call game functions with real typed arguments, and draw a console on the live frame with a Metal overlay you control with your mouse or keyboard.
 
@@ -30,28 +30,10 @@ A native Apple Silicon in-game console, cheat menu, and item browser for Cyberpu
 
 ## Status
 
-**Version 2.0.3 targets Cyberpunk 2077 2.5.0, native macOS Steam.**
-2.0.3 corrects a reproduced startup crash in 2.0.2: the compiler could write
-native fields before their parent classes when scripts were discovered in a
-different order. It retains the preparation, upgrade and diagnostics fixes.
-The failing script order and the full local configuration now pass startup;
-recovery on the affected player's Mac remains unconfirmed.
-See the [2.0.3 correction notes](docs/RELEASE-2.0.3-PUBLIC.md).
-The 2.5 Console now uses a native runtime without Frida Gadget. Items, money,
-Creator, gameplay controls, saved locations and noclip have passed private
-player tests, including save/relaunch. The signed player installer has also
-passed the final ITP camera/binding, flight and Mansion activity checks,
-including relaunch. See the
-[2.0 release notes](docs/RELEASE-2.0.0-PUBLIC.md).
-
-2.0 adds support for specific original Lua mods: Vehicle Call Cost,
-V's Edgerunners Mansion and Immersive Third Person. ITP's original Lua and
-REDscripts are unchanged. Its smooth camera, weapon draw/holster transitions,
-distance/height controls and settings-page navigation have passed player tests.
-The final installer also passed a player-selected F10 camera binding, the
-Console toggle and binding persistence after relaunch.
-Mansion ownership, elevator travel, sleeping and drinks have passed relaunch
-checks. These results do not establish universal CET compatibility.
+**NightCity Console 2.1.0 targets the Steam and GOG editions of Cyberpunk 2077 2.5.1 on Apple Silicon.**
+The launcher identifies the game in the selected folder and loads the matching native runtime.
+If you still use Steam 2.5.0, stay on [2.0.3](docs/RELEASE-2.0.3-PUBLIC.md).
+For the current test scope, see the [2.1.0 notes](docs/RELEASE-2.1.0-PUBLIC.md).
 
 The bundled foundation includes macOS RED4ext, ArchiveXL, TweakXL, scoped
 Codeware, Input Loader, Mod Settings and the redscript compiler. VA,
@@ -65,14 +47,15 @@ Use **Add Mod** to review a supported original package and its dependencies
 before installation. Unsupported or changed Lua packages are refused rather
 than treated as verified. See the [mod guide](docs/MOD-INSTALLATION.md).
 
-The existing 2.3.1 backend remains a separate compatibility path. GOG, Intel,
-AudioXL and arbitrary Windows native DLLs are outside the 2.0 support claim.
+The existing 2.3.1 backend remains a separate compatibility path. Intel Macs,
+AudioXL and Windows native DLLs remain unsupported.
 
 ## What it does
 
 - In-game Metal/ImGui console with mouse-operated tabs, typed commands, command history and clipboard support. Press F1 or backtick to open it.
 - Searchable item browser with 7,543 supported item records from a 7,667-row source catalog. Filter by category or name, select an item and quantity, then click Add.
 - Pinned favorites that persist across restarts, surfaced in a Quick tab so your go-to gear is one keypress away.
+- **F1 → Player Stats** lets you refresh current values, apply a bonus and reset individual rows or all Console stat changes.
 - One-click cheats: money, full heal, perks, attributes, relic points, set character level.
 - Godmode and infinite ammo with explicit On, Off, Check and Reset controls.
 - Invisibility (line-of-sight and detection break), infinite ammo, and world toggles (time of day, slow motion, disable police response).
@@ -93,7 +76,7 @@ See [docs/COMMANDS.md](docs/COMMANDS.md) for the full command list and known lim
 ## Requirements
 
 - Apple Silicon Mac (arm64). Intel is not supported.
-- Cyberpunk 2077 v2.5.0, native macOS Steam, for the current mod-support features.
+- Cyberpunk 2077 **2.5.1** (build **5832355**), native macOS Steam or GOG, for the current mod features.
 - The 2.5 runtime targets macOS 15.5 or newer, matching the game's minimum.
   Current release testing is on macOS 27; an older-OS gameplay run is not claimed.
 - The older 2.3.1 runtime is retained unchanged. Its legacy libraries retain
@@ -109,30 +92,21 @@ Prefer a walkthrough? Watch the install and usage video:
 
 1. Download `NightCity-Console-for-Mac.dmg` from [Releases](../../releases).
 2. Open it and drag NightCity Console into your Applications folder.
-3. Open NightCity Console, click Install, then Play.
+3. Check the game folder in NightCity Console. Use **Browse** to select the folder containing `Cyberpunk2077.app` for the edition you want. Click **Install**, then **Play**.
 4. In-game, press the backtick/tilde key (`` ` ``) or F1 to open the console.
 
-No Terminal, no file editing. The app finds your game, installs the runtime files (re-signing the game binary so the console can load), and launches it. Steam Cloud saves keep working.
+To update, quit the game and launcher, replace the app, then click **Reinstall NightCity Console** before **Play**. The launcher refreshes the runtime in the selected game folder. Repeat for each edition you use. Keep a separate manual save before changing gameplay mods.
 
-Updating from an older version: quit the game and the older launcher, replace the app, then click Install once (it reads "Reinstall NightCity Console") and Play. This installs the updated runtime and the flight scripts on supported 2.5 games, while retaining the 1.7.1 loading fix. No need to uninstall first.
+### Virtual Atelier, Cyberware-EX and Equipment-EX on 2.5.1
 
-The release app and DMG are Developer ID signed, notarized by Apple and stapled.
-The ZIP contains the same stapled app, without nested ZIP files.
-
-### Virtual Atelier, Cyberware-EX and Equipment-EX on 2.5
-
-The tested combination is:
-
-| Mod | Tested version | Verified features |
+| Mod | Version | What it adds |
 | --- | --- | --- |
-| [Virtual Atelier](https://www.nexusmods.com/cyberpunk2077/mods/2987) | 1.6.0 package | Store cards, names/icons, search, cart purchases and purchased-item persistence; tested with PUBLICNET 1.2.1 |
-| [Cyberware-EX](https://github.com/psiberx/cp2077-cyberware-ex) | 1.5.6, default configuration | Second operating-system slot, abilities including Sandevistan, normal weapons/arms and save/relaunch persistence |
-| [Equipment-EX](https://github.com/psiberx/cp2077-equipment-ex) | 1.2.9 | Added clothing slots, wardrobe search, named outfits, appearance changes, outfit switching and save/relaunch persistence |
+| [Virtual Atelier](https://www.nexusmods.com/cyberpunk2077/mods/2987) | 1.6.0 | Store browser, search and purchases on in-game computers. Requires a separate store pack. |
+| [Cyberware-EX](https://github.com/psiberx/cp2077-cyberware-ex) | 1.7.2 Extended | Extra slots across several cyberware areas, including a second operating system. Perk and unlock requirements apply. |
+| [Equipment-EX](https://github.com/psiberx/cp2077-equipment-ex) | 1.3.3 | Expanded clothing slots, wardrobe search, named outfits and outfit switching. |
 
-A Middle Torso over Inner Torso clothing combination showed clipping in local testing; Outer Torso over Inner Torso worked for the tested combination. A matched comparison with 1.7.0 is not available, so this has not been established as a new regression.
-
-1. Update NightCity Console and click **Install** / **Reinstall NightCity Console**.
-2. Open **Optional Mods…**, select **Equipment-EX 1.2.9** and/or **Cyberware-EX 1.5.6**, then click **Install Selected**. Both start unchecked. Existing installations are detected and kept; the Cyberware pack uses the tested default configuration without extra presets or add-ons.
+1. Update NightCity Console and click **Install** or **Reinstall NightCity Console**.
+2. Open **Optional Mods…**, select one or both EX mods and click **Install Selected**. Both start unchecked. Check existing installations before adding another version.
 3. For VA, use **Download Virtual Atelier** in that sheet to open its official Nexus page, then **Import VA…** to select the downloaded ZIP or extracted folder. The tested package is **1.6.0**. Also import an Atelier store mod through **Add Mod**; VA alone does not provide stores. [PUBLICNET 1.2.1](https://www.nexusmods.com/cyberpunk2077/mods/10909) is the tested store pack (the page is now titled A.G.I.S.). VA and store packs are not bundled.
 4. Click **Play**. The launcher applies the supported 2.5 script adaptations and compiles the scripts before starting the game.
 5. Open VA on an in-game computer, visit a ripperdoc for Cyberware-EX, or open Inventory → Wardrobe for Equipment-EX. Cyberware-EX's extra slots retain the mod's normal unlock requirements.
@@ -213,7 +187,7 @@ Key source files:
 
 ## How it works (short version)
 
-On supported Steam 2.5, the launcher selects the native backend before starting
+On Steam and GOG 2.5.1, the launcher selects the native backend before starting
 the process. It loads the native RED4ext loader and Metal frontend, with the
 Console runtime supplied as a native plugin. Exact executable checks precede
 engine hooks. Copied requests/results cross the UI boundary; game and Lua work
@@ -226,15 +200,14 @@ The retained 2.3.1 path uses the older Frida-backed command bridge and overlay.
 not the complete 2.0 runtime.
 
 Install applies the game-signature entitlements required by the supported
-loader. Steam's Verify Integrity of Game Files restores the original game
-signature. No SIP change is required.
+loader. No SIP change is required.
 
 ## Compatibility and caveats
 
-- Steam version only right now. The offsets come from the Steam macOS build; the GOG build differs, so it is not supported yet. GOG support is in progress.
-- Built against v2.3.1 and ported to v2.5 (the game version is detected at startup). Game updates can move offsets and break it. Releases are tagged per supported game version.
-- Single-player only. Modding can corrupt saves, so keep backups.
-- Install re-signs the game binary (ad-hoc) so the console can load. This is reversible at any time via Steam's "Verify Integrity of Game Files".
+- Keep installations separate. Copying the runtime from Steam to GOG or back will fail the executable checks.
+- Game updates can change native interfaces. Check the exact game build before upgrading the console.
+- Single-player only. Back up your saves.
+- Install re-signs the game app locally. Use Steam’s **Verify integrity of game files** or GOG Galaxy’s **Verify / Repair** to restore original game files. Store verification can leave added mod files in place.
 - macOS arm64 only.
 
 ## Support

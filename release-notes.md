@@ -1,3 +1,11 @@
+# NightCity Console for Mac
+
+[2.1.0 candidate for Steam and GOG 2.5.1](docs/RELEASE-2.1.0-PUBLIC.md)
+
+[2.0.3 for Steam 2.5.0](docs/RELEASE-2.0.3-PUBLIC.md)
+
+## Earlier versions
+
 # NightCity Console 1.7.1: Save Loading Fix and Better Diagnostics
 
 This update fixes a reported save-loading hang on **Cyberpunk 2077 2.5.0,
