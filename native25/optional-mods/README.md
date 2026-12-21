@@ -15,7 +15,30 @@ invoking its existing folder installation and compatibility flow. Each package
 uses the existing nctool path manifest for removal, retaining its complete
 version in the manifest filename.
 
-## Preserved inputs
+## Game 2.5.1
+
+Both Steam and GOG use the separately pinned `optional-mods-251` folder.
+Equipment-EX 1.3.3 and Cyberware-EX 1.7.2 Extended remain opt-in. Each has
+its own versioned receipt. An older managed package must be removed through
+Mods before changing versions. Manual files remain under their original
+owner. Switching the selected game reloads the matching catalog.
+
+Supply the 12 game-relative files named in `sources-251.lock.json` in a
+separate input directory. Include the unchanged Equipment archive from
+1.3.1, its empty XL marker, both MIT notices and the ExtendedMode script.
+Set `NIGHTCITY_OPTIONAL_251_SOURCE` to that folder when building the app.
+The builder stages the new catalog alongside the legacy one. The release
+verifier checks the complete tree against the source lock, and the launcher
+checks the player manifest and each selected folder before import. The
+development review manifest from `prepare-optional-251.py` is ineligible.
+
+Run the offline import test with the rebuilt helper before packaging.
+
+```sh
+python3 -B tools/test-optional-player-251.py --source "$NIGHTCITY_OPTIONAL_251_SOURCE" --nctool /path/to/nctool
+```
+
+## Preserved 2.5.0 inputs
 
 `sources.lock.json` records every source file and expected installed file hash,
 the upstream revisions and historical archive hashes. Those provenance records

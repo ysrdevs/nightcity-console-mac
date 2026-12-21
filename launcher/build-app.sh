@@ -141,6 +141,10 @@ if [ -n "${NIGHTCITY_NATIVE20_GOG_PAYLOAD:-}" ]; then
   python3 tools/native20-payload.py "$NIGHTCITY_NATIVE20_GOG_PAYLOAD" --storefront gog --stage "$APP/Contents/Resources/native20-gog"
 fi
 
+if [ -n "${NIGHTCITY_OPTIONAL_251_SOURCE:-}" ]; then
+  python3 tools/optional-player-251.py --resources "$APP/Contents/Resources" --source "$NIGHTCITY_OPTIONAL_251_SOURCE"
+fi
+
 if [ "$MODE" = "release" ]; then
   python3 tools/verify-release-bundle.py "$APP" --check-inputs
 fi

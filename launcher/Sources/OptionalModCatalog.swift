@@ -33,7 +33,17 @@ struct OptionalModCatalog {
 
     private static let maximumPackageBytes = 32 * 1024 * 1024
     private static let maximumFiles = 256
-    private static let versions = ["equipment-ex": "1.2.9", "cyberware-ex": "1.5.6"]
+    private static let versions = [
+        "2.5.0": ["equipment-ex": "1.2.9", "cyberware-ex": "1.5.6"],
+        "2.5.1": ["equipment-ex": "1.3.3", "cyberware-ex": "1.7.2"]
+    ]
+    // Exact player manifest from tools/optional-player-251.py. Pins the Extended
+    // marker, the single empty sidecar and both author licenses. The development
+    // review catalog has a distinct identity even if its files match.
+    private static let player251 = "db15e4e9e1f7b14cdab84a577cdfbb3b9ee46a80dcabdddeb685ad7d3644c75c"
+    private static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
     private static let directories = ["equipment-ex": "r6/scripts/EquipmentEx", "cyberware-ex": "r6/scripts/CyberwareEx"]
 
     private struct Manifest: Decodable {
@@ -61,15 +71,17 @@ struct OptionalModCatalog {
         }
     }
 
-    private static func regularData(at url: URL, within resources: URL, limit: Int) -> Data? {
+    private static func regularData(at url: URL, within resources: URL, limit: Int, allowEmpty: Bool = false) -> Data? {
         guard ordinaryAncestors(of: url, within: resources),
               let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
-              let size = (attributes[.size] as? NSNumber)?.intValue, size > 0, size <= limit,
+              let size = (attributes[.size] as? NSNumber)?.intValue, size > 0 || allowEmpty, size <= limit,
               let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: limit + 1), data.count == size, data.count <= limit else { return nil }
-        return data
+        do {
+            let data = try handle.read(upToCount: limit + 1) ?? Data()
+            return data.count == size ? data : nil
+        } catch { return nil }
     }
 
     private static func safeRelativePath(_ path: String) -> Bool {
@@ -79,9 +91,10 @@ struct OptionalModCatalog {
         return components.count <= 16 && components.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." && $0.utf8.count <= 128 }
     }
 
-    static func load(resources: URL?) throws -> OptionalModCatalog {
+    static func load(resources: URL?, gameVersion: String = "2.5.0") throws -> OptionalModCatalog {
         guard let resources else { throw OptionalModError.missingCatalog }
-        let root = resources.appendingPathComponent("optional-mods", isDirectory: true)
+        guard let selected = versions[gameVersion] else { throw OptionalModError.invalidCatalog }
+        let root = resources.appendingPathComponent(gameVersion == "2.5.1" ? "optional-mods-251" : "optional-mods", isDirectory: true)
         let manifestURL = root.appendingPathComponent("manifest.json")
         guard let data = regularData(at: manifestURL, within: resources, limit: 128 * 1024) else {
             if (try? FileManager.default.attributesOfItem(atPath: manifestURL.path)) == nil {
@@ -89,13 +102,14 @@ struct OptionalModCatalog {
             }
             throw OptionalModError.invalidCatalog
         }
-        guard let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
-              manifest.schema == 2, manifest.gameVersion == "2.5.0",
+        guard gameVersion != "2.5.1" || digest(data) == player251,
+              let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
+              manifest.schema == 2, manifest.gameVersion == gameVersion,
               Set(manifest.mods.map(\.id)) == ["equipment-ex", "cyberware-ex"], manifest.mods.count == 2 else {
             throw OptionalModError.invalidCatalog
         }
         for mod in manifest.mods {
-            guard mod.scriptDirectory == directories[mod.id], mod.version == versions[mod.id],
+            guard mod.scriptDirectory == directories[mod.id], mod.version == selected[mod.id],
                   mod.package == "\(mod.id)-\(mod.version)",
                   !mod.name.isEmpty, mod.name.utf8.count <= 80,
                   !mod.name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
@@ -146,9 +160,11 @@ struct OptionalModCatalog {
                     guard expectedDirectories.contains(relative) else { throw OptionalModError.invalidPackage(mod.name) }
                     pending.append(relative)
                 } else {
+                    let marker = mod.package == "equipment-ex-1.3.3" && relative == "archive/Mac/mod/EquipmentEx.archive.xl"
                     guard type == .typeRegular, let expectedHash = mod.files[relative],
-                          let data = Self.regularData(at: url, within: root.deletingLastPathComponent(), limit: Self.maximumPackageBytes - totalBytes),
-                          SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == expectedHash else { throw OptionalModError.invalidPackage(mod.name) }
+                          let data = Self.regularData(at: url, within: root.deletingLastPathComponent(),
+                                                     limit: Self.maximumPackageBytes - totalBytes, allowEmpty: marker),
+                          Self.digest(data) == expectedHash else { throw OptionalModError.invalidPackage(mod.name) }
                     totalBytes += data.count
                     seen.insert(relative)
                 }
@@ -161,8 +177,10 @@ struct OptionalModCatalog {
     // The helper strips the final dotted suffix from its receipt's display name for folders.
     // The explicit receipt filename remains stable across ZIP and folder installs.
     static func installedDisplayName(manifestFilename: String) -> String? {
-        for (id, version) in versions where manifestFilename == "\(id)-\(version).json" {
-            return "\(id)-\(version)"
+        for pair in versions.values {
+            for (id, version) in pair where manifestFilename == "\(id)-\(version).json" {
+                return "\(id)-\(version)"
+            }
         }
         return nil
     }
@@ -172,6 +190,13 @@ struct OptionalModCatalog {
     static func installedStatus(_ mod: OptionalMod, gameRoot: URL) -> String? {
         let fm = FileManager.default
         let scripts = gameRoot.appendingPathComponent(mod.scriptDirectory)
+        let receipts = gameRoot.appendingPathComponent("red4ext/nightcity/mods")
+        for pair in versions.values {
+            if let version = pair[mod.id], version != mod.version,
+               fm.fileExists(atPath: receipts.appendingPathComponent("\(mod.id)-\(version).json").path) {
+                return "\(mod.name) \(version) is already managed. Remove it in Mods before changing versions."
+            }
+        }
         let hasCanonicalScripts = fm.enumerator(at: scripts, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])?.contains(where: { value in
             guard let url = value as? URL, url.pathExtension.lowercased() == "reds" else { return false }
             return (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
@@ -179,8 +204,14 @@ struct OptionalModCatalog {
         // Source installations can live in a renamed folder. Detect their own module/facade,
         // but not another mod's imports of EquipmentEx or CyberwareEx (for example VA adapters).
         if !hasCanonicalScripts {
+            // Leftover archives, files or a layout without scripts still belong to their owner.
+            if mod.files.keys.contains(where: {
+                (try? fm.attributesOfItem(atPath: gameRoot.appendingPathComponent($0).path)) != nil
+            }) {
+                return "Existing files found. Keep your existing install"
+            }
             let module = mod.id == "equipment-ex" ? "EquipmentEx" : "CyberwareEx"
-            let pattern = "(?m)^\\s*(?:module\\s+" + module + "(?:\\s|$)|(?:public\\s+)?abstract\\s+class\\s+" + module + "\\s*\\{)"
+            let pattern = "(?m)^\\s*(?:module\\s+" + module + "(?:\\s|\\.|$)|(?:public\\s+)?abstract\\s+class\\s+" + module + "\\s*\\{)"
             guard let regex = try? NSRegularExpression(pattern: pattern),
                   let all = fm.enumerator(at: gameRoot.appendingPathComponent("r6/scripts"), includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else { return nil }
             let detected = all.contains { value in

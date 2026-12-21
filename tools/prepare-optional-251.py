@@ -89,7 +89,12 @@ def release_zip(path, mod, pin):
 
 def check_files(files, review):
     check_approval(review)
-    require({name: digest(data) for name, data in files.items()} == review["files"],
+    check_contents(files, review["files"])
+
+
+def check_contents(files, hashes):
+    require(set(hashes) == set.union(*(paths(k) for k in VERSIONS)) and
+            {name: digest(data) for name, data in files.items()} == hashes,
             "The optional file contents differ from the approved inventory")
     require(all(data or name == ARCHIVE + ".xl" for name, data in files.items()),
             "Only the Equipment-EX archive.xl marker may be empty")
@@ -145,7 +150,11 @@ def migration(previous, approval):
 
 def catalog(files, approval):
     check_files(files, approval)
-    manifest = {"schema": 2, "game_version": "2.5.1", "development_only": True, "layout": "extended", "mods": []}
+    return render_catalog(files, development_only=True)
+
+
+def render_catalog(files, *, development_only):
+    manifest = {"schema": 2, "game_version": "2.5.1", "development_only": development_only, "layout": "extended", "mods": []}
     output = {}
     for mod, old in history().items():
         module, version = VERSIONS[mod]

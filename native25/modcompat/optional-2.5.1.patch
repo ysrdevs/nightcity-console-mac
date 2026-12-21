@@ -1,0 +1,144 @@
+diff --git a/_tools/nctool/NightCityModCompatibility.cs b/_tools/nctool/NightCityModCompatibility.cs
+index be104b8..59129bb 100644
+--- a/_tools/nctool/NightCityModCompatibility.cs
++++ b/_tools/nctool/NightCityModCompatibility.cs
+@@ -42,6 +42,6 @@ public static class NightCityModCompatibility
+
+     internal static bool UsesCompatibility(string version) => version is "2.5.0" or "2.5.1";
+-    public static bool IsGame25(string game) =>
+-        UsesCompatibility(GameVersion(Path.Combine(game, "Cyberpunk2077.app", "Contents", "Info.plist")));
++    internal static string InstalledGameVersion(string game) =>
++        GameVersion(Path.Combine(game, "Cyberpunk2077.app", "Contents", "Info.plist"));
+
+     static void RequireRegularPath(string file, string root)
+@@ -61,5 +61,24 @@ public static class NightCityModCompatibility
+     }
+
+-    public static CompatibilityPlan Plan(string directory)
++    // Exact script sets from optional-mods/sources-251.lock.json. These revisions
++    // already target 2.5.1, so never apply the old method replacements to them.
++    static string[] ReviewedScripts251(string name, string version) => (name, version) switch
++    {
++        ("EquipmentEx", "1.3.3") => new[]
++        {
++            "8bbef2d9a76b3582558e795d4a540f043f01197d3c5c06187d300d047420f14f",
++            "ce00ac4005e29034f99d9eff005028422348be4ff17354f2d9fde1d86006ffd6",
++            "f48135415f150e8652bd94d16eea0345c9b395a619f9e6042f6c7df5cb462389",
++        },
++        ("CyberwareEx", "1.7.2") => new[]
++        {
++            "0c9029897890be17ff0848c2d9e6076e5ca3510054f1ded51d6ca2b7276806bc",
++            "117392539099059797138cc08bb4a95c49483aa280086a39a89b55e06916b381",
++            "bcfc0c4b3489c7f487b8825bcdc8e07e413e38bde5239e23c5f27439f53cd9e3",
++        },
++        _ => null
++    };
++
++    public static CompatibilityPlan Plan(string directory, string gameVersion = "2.5.0")
+     {
+         var result = new CompatibilityPlan(directory);
+@@ -81,7 +100,14 @@ public static class NightCityModCompatibility
+             // Optional integrations may import another mod without installing
+             // that mod (VA does this for Equipment). Imports alone are not cores.
+-            var declaresCore = scripts.Any(p => Regex.IsMatch(p.Value, @"(?m)^\s*module\s+" + Regex.Escape(name) + @"(?:\W|$)")
+-                || Regex.IsMatch(p.Value, @"\bclass\s+" + Regex.Escape(name) + @"\s*\{"));
+-            if (versions.Length == 0 && !declaresCore) continue;
++            var cores = scripts.Where(p => Regex.IsMatch(p.Value, @"(?m)^\s*module\s+" + Regex.Escape(name) + @"(?:\W|$)")
++                || Regex.IsMatch(p.Value, @"\bclass\s+" + Regex.Escape(name) + @"\s*\{")).ToArray();
++            if (versions.Length == 0 && cores.Length == 0) continue;
++            if (gameVersion == "2.5.1" && versions.Length == 1 && ReviewedScripts251(name, versions[0]) is { } approved)
++            {
++                var hashes = cores.Select(p => Convert.ToHexString(SHA256.HashData(result.Originals[p.Key])).ToLowerInvariant());
++                if (!hashes.OrderBy(h => h, StringComparer.Ordinal).SequenceEqual(approved))
++                    throw new InvalidOperationException($"{name} {versions[0]}: expected the complete, unmodified Optional Mods scripts. Check for missing, modified or duplicate scripts. Files were left unchanged.");
++                continue;
++            }
+             if (versions.Length != 1 || versions[0] != version)
+                 throw new InvalidOperationException($"{name}: install the supported {version} core package once. Unknown or duplicate versions were left unchanged.");
+@@ -186,6 +212,7 @@ public static class NightCityModCompatibility
+         try
+         {
+-            if (!IsGame25(game)) return 0;
+-            var plan = Plan(Path.Combine(game, "r6", "scripts"));
++            var version = InstalledGameVersion(game);
++            if (!UsesCompatibility(version)) return 0;
++            var plan = Plan(Path.Combine(game, "r6", "scripts"), version);
+             Apply(plan);
+             Console.WriteLine($"[COMPAT] 2.5 compatibility ready ({plan.Count} files updated).");
+@@ -201,8 +228,9 @@ public static class NightCityModCompatibility
+     }
+
+-    public static bool IsKnownNativeArchive(string path)
++    public static bool IsKnownNativeArchive(string path, string version)
+     {
+         using var catalog = Catalog();
+         var hash = FileHash(path);
++        if (version == "2.5.1" && hash == "579396a2fb861d632a758db0bbe122b7932b2a471ade65be8fe7d8b31beb28a6") return true;
+         return catalog.RootElement.GetProperty("native_archives").EnumerateArray().Any(v => v.GetString() == hash);
+     }
+diff --git a/_tools/nctool/ModImport.cs b/_tools/nctool/ModImport.cs
+index 41d6aad..3d5fb40 100644
+--- a/_tools/nctool/ModImport.cs
++++ b/_tools/nctool/ModImport.cs
+@@ -201,5 +201,5 @@ public static class ModImport
+     }
+     static bool Native(string rel) => new[] { ".dll", ".dylib", ".so", ".exe", ".asi", ".bundle" }.Contains(Path.GetExtension(rel), StringComparer.OrdinalIgnoreCase);
+-    static string Destination(string rel, string source)
++    static string Destination(string rel, string source, string version)
+     {
+         if (Marker(rel, "archive/") >= 0)
+@@ -210,5 +210,5 @@ public static class ModImport
+             {
+                 var pair = Checked(source, rel[..^3]);
+-                var native = File.Exists(pair) && (NightCityModCompatibility.IsKnownNativeArchive(pair) || NightCityModCompatibility.KnownRepackResources(pair) != null);
++                var native = File.Exists(pair) && (NightCityModCompatibility.IsKnownNativeArchive(pair, version) || NightCityModCompatibility.KnownRepackResources(pair) != null);
+                 return (native ? "archive/Mac/mod/" : "red4ext/plugins/ArchiveXL/Bundle/") + name;
+             }
+@@ -252,5 +252,5 @@ public static class ModImport
+             if (Native(file.Path) || Marker(file.Path, "bin/x64/plugins/cyber_engine_tweaks/") >= 0 || file.Path.EndsWith(".lua", StringComparison.OrdinalIgnoreCase))
+             { report.Skipped.Add(new(file.Path, "Native Windows/CET components cannot be installed by this importer.", true)); continue; }
+-            var dest = Destination(file.Path, raw);
++            var dest = Destination(file.Path, raw, report.GameVersion);
+             if (dest.Length == 0) { report.Skipped.Add(new(file.Path, "Not a supported game mod file.", false)); continue; }
+             if (!Allowed(dest)) { report.Skipped.Add(new(file.Path, "Protected or unsupported destination.", true)); continue; }
+@@ -264,5 +264,5 @@ public static class ModImport
+                 var realScripts = Checked(game, "r6/scripts");
+                 if (Directory.Exists(realScripts)) Inventory(realScripts); // Validate before recursive compatibility reads.
+-                NightCityModCompatibility.Plan(realScripts);
++                NightCityModCompatibility.Plan(realScripts, report.GameVersion);
+             }
+             var staged = Path.Combine(workspace, "game"); Directory.CreateDirectory(Path.GetDirectoryName(Checked(staged, Info))!); File.Copy(Checked(game, Info), Checked(staged, Info));
+diff --git a/_tools/nctool/Program.cs b/_tools/nctool/Program.cs
+index 5e99ea9..c0f7d2d 100644
+--- a/_tools/nctool/Program.cs
++++ b/_tools/nctool/Program.cs
+@@ -745,10 +745,12 @@ int Install(string src, string gameDir, string manifestOut)
+     // Source folders and ZIPs remain unchanged; only destination bytes adapt.
+     bool native25;
++    string gameVersion;
+     NightCityModCompatibility.CompatibilityPlan compatibility;
+     try
+     {
+-        native25 = NightCityModCompatibility.IsGame25(gameDir);
+-        compatibility = native25 ? NightCityModCompatibility.Plan(srcDir) : new(srcDir);
+-        if (native25) NightCityModCompatibility.Plan(Path.Combine(gameDir, "r6", "scripts"));
++        gameVersion = NightCityModCompatibility.InstalledGameVersion(gameDir);
++        native25 = NightCityModCompatibility.UsesCompatibility(gameVersion);
++        compatibility = native25 ? NightCityModCompatibility.Plan(srcDir, gameVersion) : new(srcDir);
++        if (native25) NightCityModCompatibility.Plan(Path.Combine(gameDir, "r6", "scripts"), gameVersion);
+         NightCityModCompatibility.Validate(compatibility);
+     }
+@@ -789,5 +791,5 @@ int Install(string src, string gameDir, string manifestOut)
+             {
+                 var outArc = Path.Combine(modArchiveDir, name);
+-                if (native25 && NightCityModCompatibility.IsKnownNativeArchive(path))
++                if (native25 && NightCityModCompatibility.IsKnownNativeArchive(path, gameVersion))
+                 {
+                     File.Copy(path, outArc, true);
+@@ -833,5 +835,5 @@ int Install(string src, string gameDir, string manifestOut)
+             {
+                 var pairedArchive = path.Substring(0, path.Length - 3);
+-                var nativePair = native25 && File.Exists(pairedArchive) && (NightCityModCompatibility.IsKnownNativeArchive(pairedArchive) || NightCityModCompatibility.KnownRepackResources(pairedArchive) != null);
++                var nativePair = native25 && File.Exists(pairedArchive) && (NightCityModCompatibility.IsKnownNativeArchive(pairedArchive, gameVersion) || NightCityModCompatibility.KnownRepackResources(pairedArchive) != null);
+                 var xlDst = Path.Combine(nativePair ? modArchiveDir : xlBundleDir, name);
+                 File.Copy(path, xlDst, true);

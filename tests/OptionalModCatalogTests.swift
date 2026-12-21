@@ -383,6 +383,53 @@ struct OptionalModCatalogTests {
             for mod in catalog.mods { _ = try catalog.verifiedPackage(for: mod) }
             passed += 1
             print("PASS prepared-runtime-payload-contract")
+            let newRoot = resources.appendingPathComponent("optional-mods-251")
+            if fm.fileExists(atPath: newRoot.path) {
+                let current = try OptionalModCatalog.load(resources: resources, gameVersion: "2.5.1")
+                try run("2.5.1-pinned-extended-and-versioned-ownership") { game in
+                    check(Dictionary(uniqueKeysWithValues: current.mods.map { ($0.package, $0.files.count) }) ==
+                          ["equipment-ex-1.3.3": 7, "cyberware-ex-1.7.2": 5])
+                    for mod in current.mods {
+                        _ = try current.verifiedPackage(for: mod)
+                        let old = catalog.mods.first { $0.id == mod.id }!
+                        check(OptionalModCatalog.installedStatus(mod, gameRoot: game) == nil)
+                        for (owned, other) in [(old, mod), (mod, old)] {
+                            let name = owned.package + ".json"
+                            let receipt = game.appendingPathComponent("red4ext/nightcity/mods/" + name)
+                            try write(receipt, Data("{}".utf8))
+                            check(OptionalModCatalog.installedDisplayName(manifestFilename: name) == owned.package)
+                            check(OptionalModCatalog.installedStatus(other, gameRoot: game)?.contains(owned.version) == true)
+                            try fm.removeItem(at: receipt)
+                        }
+                    }
+                    try write(game.appendingPathComponent("r6/scripts/Other/custom.reds"), Data("module CyberwareEx.OverrideMode\n".utf8))
+                    try write(game.appendingPathComponent("archive/Mac/mod/EquipmentEx.archive.xl"), Data())
+                    for mod in current.mods {
+                        check(OptionalModCatalog.installedStatus(mod, gameRoot: game) != nil)
+                    }
+                }
+                try run("2.5.1-fails-closed-on-fallback-edits-or-development-manifest") { dir in
+                    _ = try fixture(dir)
+                    try expectError("missing") { _ = try OptionalModCatalog.load(resources: dir, gameVersion: "2.5.1") }
+                    let copy = dir.appendingPathComponent("optional-mods-251")
+                    try fm.copyItem(at: newRoot, to: copy)
+                    let loaded = try OptionalModCatalog.load(resources: dir, gameVersion: "2.5.1")
+                    for mod in loaded.mods {
+                        let package = try loaded.verifiedPackage(for: mod)
+                        if mod.id == "equipment-ex" {
+                            try write(package.appendingPathComponent("archive/Mac/mod/EquipmentEx.archive.xl"), Data("edited".utf8))
+                        } else {
+                            try fm.removeItem(at: package.appendingPathComponent("r6/scripts/CyberwareEx/ExtendedMode/CyberwareEx.ExtendedMode.reds"))
+                        }
+                        try expectError("package") { _ = try loaded.verifiedPackage(for: mod) }
+                    }
+                    let manifest = copy.appendingPathComponent("manifest.json")
+                    var json = try JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as! [String: Any]
+                    json["development_only"] = true
+                    try write(manifest, JSONSerialization.data(withJSONObject: json))
+                    try expectError("catalog") { _ = try OptionalModCatalog.load(resources: dir, gameVersion: "2.5.1") }
+                }
+            }
         }
         print("\(passed) optional mod catalogue filesystem checks passed")
     }

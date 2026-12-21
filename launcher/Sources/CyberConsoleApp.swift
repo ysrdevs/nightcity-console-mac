@@ -67,8 +67,6 @@ final class Model: ObservableObject {
         gamePath = GOGInstallation.initialFolder(saved: defaults.string(forKey: "gamePath"), steam: Const.defaultGame,
             applications: FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask))
         recordPerformance = defaults.bool(forKey: "recordPerformance")
-        do { optionalMods = try OptionalModCatalog.load(resources: Bundle.main.resourceURL).mods }
-        catch { optionalModsError = error.localizedDescription }
         refreshRunningGame()
         for event in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: event, object: nil, queue: .main) { [weak self] _ in
@@ -112,10 +110,11 @@ final class Model: ObservableObject {
 
     func installOptionalMods(ids: Set<String>) {
         guard canChangeGameFiles() else { return }
-        guard native25Active, installed else { status = "Install the matching native 2.5 runtime before adding optional packs."; return }
+        guard native25Active, installed, let gameVersion else { status = "Install the matching native 2.5 runtime before adding optional packs."; return }
         guard !ids.isEmpty else { status = "Select at least one optional mod."; return }
         do {
-            let catalog = try OptionalModCatalog.load(resources: Bundle.main.resourceURL)
+            let catalog = try OptionalModCatalog.load(resources: Bundle.main.resourceURL, gameVersion: gameVersion)
+            guard optionalMods == catalog.mods else { status = "The selected game changed. Reopen Optional Mods."; refresh(); return }
             let selected = catalog.mods.filter { ids.contains($0.id) }
             guard selected.count == ids.count else { throw OptionalModError.invalidCatalog }
             for mod in selected {
@@ -357,6 +356,12 @@ final class Model: ObservableObject {
 
     func refresh() {
         refreshGameCompatibility()
+        optionalMods = []
+        optionalModsError = nil
+        if let gameVersion, NativeRuntimeManifest.isNativeVersion(gameVersion) {
+            do { optionalMods = try OptionalModCatalog.load(resources: Bundle.main.resourceURL, gameVersion: gameVersion).mods }
+            catch { optionalModsError = error.localizedDescription }
+        }
         refreshMods()
         if !gameFound {
             status = "Cyberpunk 2077 not found here - click Browse to locate it."

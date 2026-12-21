@@ -2,6 +2,6 @@
   "schema": 1,
   "commands": ["prepare-import", "commit-import"],
   "files": {
-    "nctool.dll": "417b5ef05891c57fc68c33032c9ea8c96a1836c17d0eb3d67c5d9e36deae4593"
+    "nctool.dll": "7c20c4749ef4c06fc0dcb9c679352e0aaccf6521577ec6ebaf7776ae4f6e25a6"
   }
 }

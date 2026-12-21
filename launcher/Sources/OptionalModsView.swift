@@ -95,14 +95,16 @@ struct OptionalModsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Text(mod.name).font(.callout.bold())
-                        Text(mod.version).font(.caption).foregroundColor(.secondary)
+                        Text(mod.package == "cyberware-ex-1.7.2" ? "\(mod.version) · Extended" : mod.version)
+                            .font(.caption).foregroundColor(.secondary)
                     }
                     if let status = installedStatus {
                         Label(status, systemImage: "checkmark.circle.fill")
                             .font(.caption).foregroundColor(.secondary)
                     } else {
-                        Text(mod.name.localizedCaseInsensitiveContains("Cyberware")
-                             ? "Expand cyberware slots and operating system options."
+                        Text(mod.package == "cyberware-ex-1.7.2"
+                             ? "Adds slots across eight cyberware areas. Perk requirements still apply."
+                             : mod.id == "cyberware-ex" ? "Expand cyberware slots and operating system options."
                              : "Manage clothing slots and saved outfits.")
                             .font(.caption).foregroundColor(.secondary)
                     }

@@ -744,12 +744,14 @@ int Install(string src, string gameDir, string manifestOut)
     // Validate the entire incoming compatibility plan before deploying anything.
     // Source folders and ZIPs remain unchanged; only destination bytes adapt.
     bool native25;
+    string gameVersion;
     NightCityModCompatibility.CompatibilityPlan compatibility;
     try
     {
-        native25 = NightCityModCompatibility.IsGame25(gameDir);
-        compatibility = native25 ? NightCityModCompatibility.Plan(srcDir) : new(srcDir);
-        if (native25) NightCityModCompatibility.Plan(Path.Combine(gameDir, "r6", "scripts"));
+        gameVersion = NightCityModCompatibility.InstalledGameVersion(gameDir);
+        native25 = NightCityModCompatibility.UsesCompatibility(gameVersion);
+        compatibility = native25 ? NightCityModCompatibility.Plan(srcDir, gameVersion) : new(srcDir);
+        if (native25) NightCityModCompatibility.Plan(Path.Combine(gameDir, "r6", "scripts"), gameVersion);
         NightCityModCompatibility.Validate(compatibility);
     }
     catch (Exception e)
@@ -788,7 +790,7 @@ int Install(string src, string gameDir, string manifestOut)
             if (name.EndsWith(".archive", StringComparison.OrdinalIgnoreCase))
             {
                 var outArc = Path.Combine(modArchiveDir, name);
-                if (native25 && NightCityModCompatibility.IsKnownNativeArchive(path))
+                if (native25 && NightCityModCompatibility.IsKnownNativeArchive(path, gameVersion))
                 {
                     File.Copy(path, outArc, true);
                     Console.WriteLine($"[INSTALL] archive {name} -> archive/Mac/mod/ (verified native resource)");
@@ -832,7 +834,7 @@ int Install(string src, string gameDir, string manifestOut)
             if (name.EndsWith(".xl", StringComparison.OrdinalIgnoreCase))
             {
                 var pairedArchive = path.Substring(0, path.Length - 3);
-                var nativePair = native25 && File.Exists(pairedArchive) && (NightCityModCompatibility.IsKnownNativeArchive(pairedArchive) || NightCityModCompatibility.KnownRepackResources(pairedArchive) != null);
+                var nativePair = native25 && File.Exists(pairedArchive) && (NightCityModCompatibility.IsKnownNativeArchive(pairedArchive, gameVersion) || NightCityModCompatibility.KnownRepackResources(pairedArchive) != null);
                 var xlDst = Path.Combine(nativePair ? modArchiveDir : xlBundleDir, name);
                 File.Copy(path, xlDst, true);
                 Console.WriteLine($"[INSTALL] xl {name} -> {(nativePair ? "archive/Mac/mod/" : "ArchiveXL/Bundle/")}");

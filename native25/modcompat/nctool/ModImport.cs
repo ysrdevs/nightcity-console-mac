@@ -200,7 +200,7 @@ public static class ModImport
         return suffix > 0 && Foundations.Contains(name[..^suffix]);
     }
     static bool Native(string rel) => new[] { ".dll", ".dylib", ".so", ".exe", ".asi", ".bundle" }.Contains(Path.GetExtension(rel), StringComparer.OrdinalIgnoreCase);
-    static string Destination(string rel, string source)
+    static string Destination(string rel, string source, string version)
     {
         if (Marker(rel, "archive/") >= 0)
         {
@@ -209,7 +209,7 @@ public static class ModImport
             if (name.EndsWith(".xl", StringComparison.OrdinalIgnoreCase))
             {
                 var pair = Checked(source, rel[..^3]);
-                var native = File.Exists(pair) && (NightCityModCompatibility.IsKnownNativeArchive(pair) || NightCityModCompatibility.KnownRepackResources(pair) != null);
+                var native = File.Exists(pair) && (NightCityModCompatibility.IsKnownNativeArchive(pair, version) || NightCityModCompatibility.KnownRepackResources(pair) != null);
                 return (native ? "archive/Mac/mod/" : "red4ext/plugins/ArchiveXL/Bundle/") + name;
             }
         }
@@ -251,7 +251,7 @@ public static class ModImport
             if (Protected(file.Path)) { report.Skipped.Add(new(file.Path, "NightCity supplies this native foundation; its installed files are preserved.", false)); continue; }
             if (Native(file.Path) || Marker(file.Path, "bin/x64/plugins/cyber_engine_tweaks/") >= 0 || file.Path.EndsWith(".lua", StringComparison.OrdinalIgnoreCase))
             { report.Skipped.Add(new(file.Path, "Native Windows/CET components cannot be installed by this importer.", true)); continue; }
-            var dest = Destination(file.Path, raw);
+            var dest = Destination(file.Path, raw, report.GameVersion);
             if (dest.Length == 0) { report.Skipped.Add(new(file.Path, "Not a supported game mod file.", false)); continue; }
             if (!Allowed(dest)) { report.Skipped.Add(new(file.Path, "Protected or unsupported destination.", true)); continue; }
             if (!destinations.Add(Key(dest))) { report.Issues.Add(new("duplicateDestination", "Multiple source files target " + dest, true)); continue; }
@@ -263,7 +263,7 @@ public static class ModImport
             {
                 var realScripts = Checked(game, "r6/scripts");
                 if (Directory.Exists(realScripts)) Inventory(realScripts); // Validate before recursive compatibility reads.
-                NightCityModCompatibility.Plan(realScripts);
+                NightCityModCompatibility.Plan(realScripts, report.GameVersion);
             }
             var staged = Path.Combine(workspace, "game"); Directory.CreateDirectory(Path.GetDirectoryName(Checked(staged, Info))!); File.Copy(Checked(game, Info), Checked(staged, Info));
             var receipt = Path.Combine(workspace, "install-receipt.json");

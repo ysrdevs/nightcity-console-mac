@@ -20,6 +20,11 @@ rollback if a write fails. Validated input bytes are retained, so edits made
 between planning and applying also refuse before any write. Unsupported versions, duplicate cores and edited
 target code return 2 with an actionable `[COMPAT]` message.
 
+- On 2.5.1 only, Equipment-EX 1.3.3 and Cyberware-EX 1.7.2 Extended
+  require the exact script sets pinned in the optional catalog. No script
+  replacement runs for these versions. The reviewed Equipment archive and
+  empty companion XL marker remain together under `archive/Mac/mod`.
+  The older adapters remain available for existing installations.
 - Cyberware-EX 1.5.6: exact normalized-token hashes include the annotations,
   signatures and complete bodies of `GetActiveItem` and `UpdateArmSlot`. A single
   1.5.6 version facade is required. The method patches support the original source
@@ -44,7 +49,7 @@ adaptations do not add extra installed script files.
 
 To reproduce the helper changes, check out the pinned `cyberpunk-savekit-mac`
 base, apply `nctool-compat.patch`, `archive-repack.patch`, `import-preview.patch`,
-then `steam-2.5.1.patch` followed by `gog-2.5.1.patch`. Populate `_refs/WolvenKit` at its recorded
+then `steam-2.5.1.patch`, `gog-2.5.1.patch` and `optional-2.5.1.patch` in that order. Populate `_refs/WolvenKit` at its recorded
 commit and apply `wolvenkit-raw-buffers.patch`. The latter patch predates this
 release. Build the pinned Kraken source for Apple Silicon/macOS 15.5, then use
 that `libkraken.dylib` as the native input and publish with .NET 8:

@@ -91,6 +91,8 @@ def verify(app, check_inputs=False):
     if tuple(map(int, version.split("."))) >= (2, 0, 0):
         native20 = runpy.run_path(str(Path(__file__).with_name("native20-payload.py")))
         native20["verify_bundle"](resources)
+        optional251 = runpy.run_path(str(Path(__file__).with_name("optional-player-251.py")))
+        optional251["verify"](resources)
     if version != info["CFBundleVersion"] or tuple(map(int, version.split("."))) <= (1, 5, 0):
         raise ValueError("release bundle versions must match and be newer than the public 1.5.0 baseline")
     check_os_floor = tuple(map(int, version.split("."))) >= (1, 9, 0)

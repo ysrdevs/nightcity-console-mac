@@ -41,8 +41,8 @@ public static class NightCityModCompatibility
     }
 
     internal static bool UsesCompatibility(string version) => version is "2.5.0" or "2.5.1";
-    public static bool IsGame25(string game) =>
-        UsesCompatibility(GameVersion(Path.Combine(game, "Cyberpunk2077.app", "Contents", "Info.plist")));
+    internal static string InstalledGameVersion(string game) =>
+        GameVersion(Path.Combine(game, "Cyberpunk2077.app", "Contents", "Info.plist"));
 
     static void RequireRegularPath(string file, string root)
     {
@@ -60,7 +60,26 @@ public static class NightCityModCompatibility
         public CompatibilityPlan(string root) : base(StringComparer.Ordinal) { Root = Path.GetFullPath(root); }
     }
 
-    public static CompatibilityPlan Plan(string directory)
+    // Exact script sets from optional-mods/sources-251.lock.json. These revisions
+    // already target 2.5.1, so never apply the old method replacements to them.
+    static string[] ReviewedScripts251(string name, string version) => (name, version) switch
+    {
+        ("EquipmentEx", "1.3.3") => new[]
+        {
+            "8bbef2d9a76b3582558e795d4a540f043f01197d3c5c06187d300d047420f14f",
+            "ce00ac4005e29034f99d9eff005028422348be4ff17354f2d9fde1d86006ffd6",
+            "f48135415f150e8652bd94d16eea0345c9b395a619f9e6042f6c7df5cb462389",
+        },
+        ("CyberwareEx", "1.7.2") => new[]
+        {
+            "0c9029897890be17ff0848c2d9e6076e5ca3510054f1ded51d6ca2b7276806bc",
+            "117392539099059797138cc08bb4a95c49483aa280086a39a89b55e06916b381",
+            "bcfc0c4b3489c7f487b8825bcdc8e07e413e38bde5239e23c5f27439f53cd9e3",
+        },
+        _ => null
+    };
+
+    public static CompatibilityPlan Plan(string directory, string gameVersion = "2.5.0")
     {
         var result = new CompatibilityPlan(directory);
         if (!Directory.Exists(directory)) return result;
@@ -80,9 +99,16 @@ public static class NightCityModCompatibility
             var modFiles = scripts.Where(p => Regex.IsMatch(p.Value, @"(?m)^\s*(?:module|import)\s+" + Regex.Escape(name) + @"(?:\W|$)")).ToArray();
             // Optional integrations may import another mod without installing
             // that mod (VA does this for Equipment). Imports alone are not cores.
-            var declaresCore = scripts.Any(p => Regex.IsMatch(p.Value, @"(?m)^\s*module\s+" + Regex.Escape(name) + @"(?:\W|$)")
-                || Regex.IsMatch(p.Value, @"\bclass\s+" + Regex.Escape(name) + @"\s*\{"));
-            if (versions.Length == 0 && !declaresCore) continue;
+            var cores = scripts.Where(p => Regex.IsMatch(p.Value, @"(?m)^\s*module\s+" + Regex.Escape(name) + @"(?:\W|$)")
+                || Regex.IsMatch(p.Value, @"\bclass\s+" + Regex.Escape(name) + @"\s*\{")).ToArray();
+            if (versions.Length == 0 && cores.Length == 0) continue;
+            if (gameVersion == "2.5.1" && versions.Length == 1 && ReviewedScripts251(name, versions[0]) is { } approved)
+            {
+                var hashes = cores.Select(p => Convert.ToHexString(SHA256.HashData(result.Originals[p.Key])).ToLowerInvariant());
+                if (!hashes.OrderBy(h => h, StringComparer.Ordinal).SequenceEqual(approved))
+                    throw new InvalidOperationException($"{name} {versions[0]}: expected the complete, unmodified Optional Mods scripts. Check for missing, modified or duplicate scripts. Files were left unchanged.");
+                continue;
+            }
             if (versions.Length != 1 || versions[0] != version)
                 throw new InvalidOperationException($"{name}: install the supported {version} core package once. Unknown or duplicate versions were left unchanged.");
             if (mod.TryGetProperty("methods", out var methods))
@@ -185,8 +211,9 @@ public static class NightCityModCompatibility
     {
         try
         {
-            if (!IsGame25(game)) return 0;
-            var plan = Plan(Path.Combine(game, "r6", "scripts"));
+            var version = InstalledGameVersion(game);
+            if (!UsesCompatibility(version)) return 0;
+            var plan = Plan(Path.Combine(game, "r6", "scripts"), version);
             Apply(plan);
             Console.WriteLine($"[COMPAT] 2.5 compatibility ready ({plan.Count} files updated).");
             return 0;
@@ -200,10 +227,11 @@ public static class NightCityModCompatibility
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
     }
 
-    public static bool IsKnownNativeArchive(string path)
+    public static bool IsKnownNativeArchive(string path, string version)
     {
         using var catalog = Catalog();
         var hash = FileHash(path);
+        if (version == "2.5.1" && hash == "579396a2fb861d632a758db0bbe122b7932b2a471ade65be8fe7d8b31beb28a6") return true;
         return catalog.RootElement.GetProperty("native_archives").EnumerateArray().Any(v => v.GetString() == hash);
     }
 

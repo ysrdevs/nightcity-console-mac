@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "game_version": "2.5.1",
+  "sources": {
+    "equipment-ex": {
+      "repository": "https://github.com/psiberx/cp2077-equipment-ex",
+      "commit": "6614bd21a94d5d1e7889077f5f0714ff74fa5072",
+      "version": "1.3.3",
+      "archive_from": "1.3.1"
+    },
+    "cyberware-ex": {
+      "repository": "https://github.com/psiberx/cp2077-cyberware-ex",
+      "commit": "b40b5318576980c10d89e13aab87e14f4f29088f",
+      "version": "1.7.2",
+      "layout": "extended"
+    }
+  },
+  "files": {
+    "archive/Mac/mod/EquipmentEx.archive": "579396a2fb861d632a758db0bbe122b7932b2a471ade65be8fe7d8b31beb28a6",
+    "archive/Mac/mod/EquipmentEx.archive.xl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "r6/config/redsUserHints/CyberwareEx.toml": "764a4a484d6c7256dfa3c0a6f0727ee5553aa7136297fcfa5c490c06d8554a61",
+    "r6/config/redsUserHints/EquipmentEx.toml": "52c754b2aa5ced08ae99c91a77d659d4b383052f3d83e83a91b20167301a64e3",
+    "r6/scripts/CyberwareEx/CyberwareEx.Global.reds": "117392539099059797138cc08bb4a95c49483aa280086a39a89b55e06916b381",
+    "r6/scripts/CyberwareEx/CyberwareEx.reds": "bcfc0c4b3489c7f487b8825bcdc8e07e413e38bde5239e23c5f27439f53cd9e3",
+    "r6/scripts/CyberwareEx/ExtendedMode/CyberwareEx.ExtendedMode.reds": "0c9029897890be17ff0848c2d9e6076e5ca3510054f1ded51d6ca2b7276806bc",
+    "r6/scripts/CyberwareEx/LICENSE": "1d100b43953216b15bee84aa5f955e3976bab63e7a30bdf90836eb091f232c47",
+    "r6/scripts/EquipmentEx/EquipmentEx.Global.reds": "8bbef2d9a76b3582558e795d4a540f043f01197d3c5c06187d300d047420f14f",
+    "r6/scripts/EquipmentEx/EquipmentEx.Localization.reds": "f48135415f150e8652bd94d16eea0345c9b395a619f9e6042f6c7df5cb462389",
+    "r6/scripts/EquipmentEx/EquipmentEx.reds": "ce00ac4005e29034f99d9eff005028422348be4ff17354f2d9fde1d86006ffd6",
+    "r6/scripts/EquipmentEx/LICENSE": "d7a21545c9ce082b8df2f066933b2f7fbc9bdb59ecd13eeb48dffa0bb68990bc"
+  }
+}

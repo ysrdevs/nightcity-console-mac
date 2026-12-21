@@ -63,7 +63,7 @@ try
     if (!Convert.ToHexString(SHA256.HashData(stock)).Equals(Stock, StringComparison.OrdinalIgnoreCase))
         throw new IOException("The copied stock script cache does not match GOG 2.5.1.");
 
-    var plan = NightCityModCompatibility.Plan(Path.Combine(copy, roots[0]));
+    var plan = NightCityModCompatibility.Plan(Path.Combine(copy, roots[0]), "2.5.1");
     NightCityModCompatibility.Apply(plan);
     Console.WriteLine(JsonSerializer.Serialize(new { copy, updated = plan.Count }));
     pending = null;
