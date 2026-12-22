@@ -1,13 +1,21 @@
 # Mod compatibility for NightCity Console
 
-## 2.1.0 candidate on Steam and GOG 2.5.1
+## NightCity Console 2.1.0 on Steam and GOG 2.5.1
 
-Equipment-EX 1.3.3 and Cyberware-EX 1.7.2 Extended are optional installs.
-Private gameplay checks covered wardrobe rendering, outfit changes, extra cyberware slots,
-Virtual Atelier, Creator and flight. The signed candidate still needs the live
-Mansion, Immersive Third Person and save/relaunch checks on each storefront.
-See [installation instructions](MOD-INSTALLATION.md) and the [2.1.0 notes](RELEASE-2.1.0-PUBLIC.md).
-Lua support is limited to the packages and APIs recognized by the launcher.
+| Mod | Version | Where to install | Gameplay checks |
+| --- | --- | --- | --- |
+| Equipment-EX | 1.3.3 | Optional Mods | Clothing and body rendering, wardrobe and outfit switching |
+| Cyberware-EX | 1.7.2 Extended | Optional Mods | Extra slots and operating systems |
+| Virtual Atelier | 1.6.0 with a store pack | Import VA, then Add Mod for the store | Browse stores and buy items |
+| Immersive Third Person | 2.0.1 with Native Settings 1.97 | Add Mod | F10 and `thirdperson`, smooth camera movement, first-person aiming on draw and third-person return on holster |
+| V’s Edgerunners Mansion | Apartment DLC 2.0 with Native Interactions Framework 1.1.5 | Add Mod | Sleep, get up and use the coffee machine |
+
+The 2.5.1 gameplay checks also covered Iconic Weapon Creator, Player Stats and noclip.
+Use **MODS** to configure ITP. **Mod Settings** is a separate menu.
+Lua support covers the recognized packages and their supported features.
+Windows DLLs and arbitrary CET scripts cannot be installed through this bridge.
+
+See the [installation guide](MOD-INSTALLATION.md) and [2.1.0 release notes](RELEASE-2.1.0-PUBLIC.md).
 
 ## Earlier tests on Steam 2.5.0
 
@@ -24,7 +32,7 @@ Mansion sleeping/coffee. The camera binding and tested features also passed
 relaunch. Earlier baseline results below retain their original scope; this
 does not claim every mod feature was retested in the final installer.
 
-## New Lua mod support
+### Lua mod support on 2.5.0
 
 | Mod | Reviewed version | Player-confirmed checks | Complete installer coverage |
 | --- | --- | --- | --- |

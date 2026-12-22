@@ -1,6 +1,6 @@
 # Noclip flight
 
-Noclip is available in NightCity Console 1.8 on **Cyberpunk 2077 2.5.0, native macOS Steam**. Open **F1 → Exploration** to use it. The launcher installs its scripts with NightCity Console; no separate mod download is needed.
+On Cyberpunk 2077 **2.5.1 for macOS Steam and GOG**, open **F1 → Exploration** to use noclip. NightCity Console 2.1.0 installs the flight scripts automatically.
 
 ## Start and move
 

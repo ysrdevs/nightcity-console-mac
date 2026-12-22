@@ -1,19 +1,19 @@
 # NightCity Console command reference
 
-Open the Console with **F1** or **`** (backtick). Enter one command at a time
+Open the Console with **F1** or the backtick key (`` ` ``). Enter one command at a time
 and press **Enter**. Command names are case-sensitive. Use Up/Down for history
 and Cmd+V to paste. Type `help` for the commands in your running backend.
 
-The first section documents the **2.0 native backend for Cyberpunk 2077 2.5.0**.
-The separate **legacy 2.3.1 backend** is described at the end. See the
-[2.0 release notes](RELEASE-2.0.0-PUBLIC.md) for the supported features and mods.
+This reference covers **NightCity Console 2.1.0 on Cyberpunk 2077 2.5.1** for macOS Steam and GOG.
+The [2.1.0 release notes](RELEASE-2.1.0-PUBLIC.md) describe the supported game builds.
+The final section covers the legacy 2.3.1 backend.
 
 Single-player only. Keep a separate manual save before changing your character,
 quest facts or installed gameplay mods.
 
-## Native 2.0: commands and results
+## Native commands and results
 
-Use the mouse to select Console, Items, Quick, Creator, Exploration or Locations.
+Use the mouse to select Console, Items, Quick, Player Stats, Creator, Exploration or Locations.
 Keep F1 open until the request's response appears. `PENDING`, `PREPARING` and
 `SUBMITTED` mean work was requested, not that its effect has been confirmed.
 When instructed, close F1, resume gameplay and use the relevant `check` or
@@ -159,7 +159,7 @@ availability and game-state checks can refuse an otherwise valid command.
 ## Legacy backend: Cyberpunk 2077 2.3.1
 
 The retained 2.3.1 backend uses the older command engine. Its behavior is
-separate from the native 2.0 interface above. Use its in-game `help` output;
+separate from the native interface above. Use its in-game `help` output;
 new native commands and checks are not automatically available there.
 
 | Legacy command | Behavior |

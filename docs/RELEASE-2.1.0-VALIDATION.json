@@ -1,0 +1,40 @@
+{
+  "version": "2.1.0",
+  "bundleIdentifier": "dev.ysr.nightcityconsole",
+  "gameVersion": "2.5.1",
+  "gameBuild": 5832355,
+  "storefronts": {
+    "Steam": {
+      "installedFilesMatchingReceipt": 110,
+      "manifestSHA256": "212b10f64f9c6411541d1d8b6362cffb8338882343a52113a86600c7061e7903"
+    },
+    "GOG": {
+      "installedFilesMatchingReceipt": 110,
+      "manifestSHA256": "de84e39bf4ba67c71db7c5bfc84e25cb93fe027f7eb80ce824a379aac58c1ff7"
+    }
+  },
+  "gameplayConfirmedByPlayer": [
+    "Steam",
+    "GOG"
+  ],
+  "notarization": {
+    "app": "Accepted",
+    "dmg": "Accepted"
+  },
+  "archiveVerification": {
+    "originalAppFilesMatchedPerCopy": 639,
+    "onlyAdditionalFile": "Contents/CodeResources",
+    "signatureAndStapleValidatedOnBothCopies": true,
+    "gatekeeperAcceptedBothCopies": true
+  },
+  "downloads": {
+    "NightCity-Console-for-Mac.dmg": {
+      "sha256": "6931d0c7042938c0c009634499dfdf672ea9f60aa3b3bf456576ffb70f9ab485",
+      "bytes": 156879597
+    },
+    "NightCity-Console-for-Mac.zip": {
+      "sha256": "bec225f7b01e2d03a9b541f9fdae3e1471406584f8b96480e5661491bbb2e181",
+      "bytes": 140143519
+    }
+  }
+}

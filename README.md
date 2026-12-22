@@ -33,7 +33,7 @@ A native Apple Silicon in-game console, cheat menu, and item browser for Cyberpu
 **NightCity Console 2.1.0 targets the Steam and GOG editions of Cyberpunk 2077 2.5.1 on Apple Silicon.**
 The launcher identifies the game in the selected folder and loads the matching native runtime.
 If you still use Steam 2.5.0, stay on [2.0.3](docs/RELEASE-2.0.3-PUBLIC.md).
-For the current test scope, see the [2.1.0 notes](docs/RELEASE-2.1.0-PUBLIC.md).
+See [what’s new in 2.1.0](docs/RELEASE-2.1.0-PUBLIC.md).
 
 The bundled foundation includes macOS RED4ext, ArchiveXL, TweakXL, scoped
 Codeware, Input Loader, Mod Settings and the redscript compiler. VA,
@@ -44,8 +44,8 @@ compatibility baseline. Exact versions and tested features are listed in
 Equipment-EX and Cyberware-EX remain optional installs, unchecked by default.
 VA, store packs and the new Lua gameplay mods are separate downloads.
 Use **Add Mod** to review a supported original package and its dependencies
-before installation. Unsupported or changed Lua packages are refused rather
-than treated as verified. See the [mod guide](docs/MOD-INSTALLATION.md).
+before installation. The launcher checks the package version and rejects
+unsupported or modified Lua packages. See the [mod guide](docs/MOD-INSTALLATION.md).
 
 The existing 2.3.1 backend remains a separate compatibility path. Intel Macs,
 AudioXL and Windows native DLLs remain unsupported.
@@ -55,7 +55,7 @@ AudioXL and Windows native DLLs remain unsupported.
 - In-game Metal/ImGui console with mouse-operated tabs, typed commands, command history and clipboard support. Press F1 or backtick to open it.
 - Searchable item browser with 7,543 supported item records from a 7,667-row source catalog. Filter by category or name, select an item and quantity, then click Add.
 - Pinned favorites that persist across restarts, surfaced in a Quick tab so your go-to gear is one keypress away.
-- **F1 → Player Stats** lets you refresh current values, apply a bonus and reset individual rows or all Console stat changes.
+- **F1 → Player Stats** changes health, carry capacity, movement speed, critical chance and damage, RAM, breach buffer, stamina and underwater breathing. Apply replaces your current Console bonus. Reset one row or remove all Console bonuses. Reloading clears them.
 - One-click cheats: money, full heal, perks, attributes, relic points, set character level.
 - Godmode and infinite ammo with explicit On, Off, Check and Reset controls.
 - Invisibility (line-of-sight and detection break), infinite ammo, and world toggles (time of day, slow motion, disable police response).
@@ -90,8 +90,10 @@ Prefer a walkthrough? Watch the install and usage video:
 
 [![Watch the install and usage video](https://img.youtube.com/vi/VOUMaNLSAV0/hqdefault.jpg)](https://youtu.be/VOUMaNLSAV0)
 
-1. Download `NightCity-Console-for-Mac.dmg` from [Releases](../../releases).
-2. Open it and drag NightCity Console into your Applications folder.
+Apple has notarized the Developer ID signed app and DMG. The ZIP contains the same stapled app. See the [2.1.0 checksums and verification results](docs/RELEASE-2.1.0-VALIDATION.json).
+
+1. Download the DMG or ZIP from [Releases](../../releases).
+2. Open the DMG or extract the ZIP, then drag NightCity Console into Applications.
 3. Check the game folder in NightCity Console. Use **Browse** to select the folder containing `Cyberpunk2077.app` for the edition you want. Click **Install**, then **Play**.
 4. In-game, press the backtick/tilde key (`` ` ``) or F1 to open the console.
 
@@ -156,10 +158,9 @@ request says PREPARING, and release movement keys while it completes.
 ## Build (from source)
 
 This repository contains the launcher, legacy Metal overlay and legacy command
-runtime source. The 2.0 native runtime/frontend and macOS framework adaptations
-are maintained separately for now; their implementation sources and build
-recipes are not included here. Publication in separate repositories is planned. The distributed app
-includes the prebuilt frameworks and their required runtime scripts/resources.
+runtime source. The native runtime, frontend and macOS framework adaptations
+are maintained separately. The app ships their prebuilt binaries and required
+scripts and resources.
 
 To build the retained legacy Console overlay on Apple Silicon with Xcode command line tools:
 
@@ -173,11 +174,10 @@ This builds `build/libcyberconsole_overlay.dylib` and does not install into or
 launch the game. It fetches pinned Dear ImGui and Lua inputs when needed.
 
 For a complete launcher build, follow [release assembly instructions](docs/RELEASE-BUILD.md).
-They require the pinned compatibility dependencies plus an explicit verified
-`NIGHTCITY_NATIVE20_PAYLOAD` for 2.0, including its native binaries and original-mod
-preparation helper. Signing and notarization use `tools/sign-notarize.sh` with an Apple
-Developer ID. These steps assemble the Console around its native dependencies;
-they do not rebuild those frameworks from this checkout.
+A 2.1.0 build requires the compatibility dependencies, the verified Steam and GOG
+payloads, and the pinned optional mod inputs. Use `tools/sign-notarize.sh` with an
+Apple Developer ID for signing and notarization. The launcher uses prebuilt native
+dependencies from the separate projects.
 
 Key source files:
 
