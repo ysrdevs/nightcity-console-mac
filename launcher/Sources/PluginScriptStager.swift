@@ -17,6 +17,14 @@ enum PluginScriptStager {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
+    // Both 2.1.0 storefronts staged the same file. If the separate staging
+    // receipt is missing or stale, allow only this exact 2.1.1 replacement.
+    static func isCodewareUpgrade(_ relative: String, from original: String, to replacement: String?) -> Bool {
+        relative == "Codeware/Codeware.Global.reds"
+            && original == "d68e7df84bda549c6640f0fd851073e2ef6b2de8377260e1b35a577815eb50e5"
+            && replacement == "a53d9ee3a73d564a82fed71219cad12e135b67ef9edd25f60d2bae2707bfa9f2"
+    }
+
     private static func scripts(in root: URL) throws -> [String: Data] {
         let fm = FileManager.default
         guard fm.fileExists(atPath: root.path) else { return [:] }
@@ -65,7 +73,9 @@ enum PluginScriptStager {
         if desired.isEmpty && existing.isEmpty && previous.isEmpty { return }
         var conflicts: [String] = []
         for (relative, data) in existing where desired[relative] != data {
-            guard previous[relative] == hash(data) || known[relative] == data else {
+            let digest = hash(data)
+            guard previous[relative] == digest || known[relative] == data ||
+                    isCodewareUpgrade(relative, from: digest, to: desired[relative].map(hash)) else {
                 conflicts.append("zz_nightcity_plugins/\(relative)")
                 continue
             }
