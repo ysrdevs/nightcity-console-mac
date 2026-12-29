@@ -1,0 +1,3931 @@
+{
+ "version": "1.1",
+ "game_version": "2.5.0",
+ "uuid": "2646BB61-7EAA-38DA-953B-95DEBEFAD5C4",
+ "stats": {
+  "total": 765,
+  "resolved": 214,
+  "unresolved": 551,
+  "verified": 214,
+  "note": "ported 2.5.0 -> 2.5.1 (build 5832355); game_version kept at 2.5.0 so plugins built for 2.5.0 load"
+ },
+ "Addresses": [
+  {
+   "hash": "4792499",
+   "offset": "1:0x464D154",
+   "verified": true,
+   "name": "InkLayer_RegisterListener"
+  },
+  {
+   "hash": "10488987",
+   "offset": "1:0x3639324",
+   "verified": true
+  },
+  {
+   "hash": "15404457",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "23091130",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "29053464",
+   "offset": "1:0x49FC484",
+   "verified": true
+  },
+  {
+   "hash": "29525723",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "36838056",
+   "offset": "1:0x4BC6A00",
+   "verified": true
+  },
+  {
+   "hash": "39206067",
+   "offset": "1:0x49E4970",
+   "verified": true
+  },
+  {
+   "hash": "42294686",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "43194193",
+   "offset": "1:0x405A694",
+   "verified": true
+  },
+  {
+   "hash": "45139866",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "52879055",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "55710513",
+   "offset": "1:0x350A970",
+   "verified": true
+  },
+  {
+   "hash": "56573295",
+   "offset": "1:0x25525E8",
+   "verified": true
+  },
+  {
+   "hash": "63057648",
+   "offset": "1:0x29A9C84",
+   "verified": true
+  },
+  {
+   "hash": "68817558",
+   "offset": "1:0x33F9DB0",
+   "verified": true,
+   "name": "CEnum_ToString"
+  },
+  {
+   "hash": "69014212",
+   "offset": "1:0x3148958",
+   "verified": true
+  },
+  {
+   "hash": "73744908",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "83852414",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "86979214",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "87070696",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "106415816",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "110771572",
+   "offset": "1:0x25528A8",
+   "verified": true
+  },
+  {
+   "hash": "114701897",
+   "offset": "1:0x33DC7D0",
+   "verified": true
+  },
+  {
+   "hash": "118698863",
+   "offset": "1:0x46CBF68",
+   "verified": true
+  },
+  {
+   "hash": "119339757",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "120593977",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "122530309",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "125247621",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ObjectSerializer_ReadFromStrean"
+  },
+  {
+   "hash": "136900921",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "140387944",
+   "offset": "1:0x32DF480",
+   "verified": true
+  },
+  {
+   "hash": "150214724",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "160928930",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "161059256",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "166204241",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "172649647",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "173119070",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "197778877",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "226977166",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "227837809",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "234400906",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "234883503",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "235775194",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "240386859",
+   "offset": "1:0x36330A0",
+   "verified": true
+  },
+  {
+   "hash": "242552139",
+   "offset": "1:0x3148758",
+   "verified": true
+  },
+  {
+   "hash": "253279110",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "258537994",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "270389102",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "272003574",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "294358568",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "298916620",
+   "offset": "1:0x33F101C",
+   "verified": true
+  },
+  {
+   "hash": "302583262",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "306225536",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "313250917",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "314712842",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "316750013",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "326438016",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "326657567",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "343033339",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "364779332",
+   "offset": "1:0x34062C8",
+   "verified": true,
+   "name": "CBaseRTTIType_sub_88"
+  },
+  {
+   "hash": "368188783",
+   "offset": "1:0x33F0D88",
+   "verified": true
+  },
+  {
+   "hash": "375007155",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "386815609",
+   "offset": "1:0x4C58E74",
+   "verified": true
+  },
+  {
+   "hash": "402202441",
+   "offset": "1:0x255B10C",
+   "verified": true
+  },
+  {
+   "hash": "404169501",
+   "offset": "1:0x33C60FC",
+   "verified": true
+  },
+  {
+   "hash": "405024155",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "405668637",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "410718963",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "422489218",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "422530722",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "425358585",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "427275837",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "429336746",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RenderProxy_SetMaterialOverride"
+  },
+  {
+   "hash": "432639380",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "434901863",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "437791594",
+   "offset": "1:0x4BB61B8",
+   "verified": true
+  },
+  {
+   "hash": "440519375",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "445096947",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "458427884",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "462730808",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "478348523",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "489494088",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "492509908",
+   "offset": "1:0x471FA70",
+   "verified": true,
+   "name": "InkWidget_ScriptReparent"
+  },
+  {
+   "hash": "501754135",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "503206251",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "503977943",
+   "offset": "1:0x169C134",
+   "verified": true
+  },
+  {
+   "hash": "506278179",
+   "offset": "1:0x46CC738",
+   "verified": true
+  },
+  {
+   "hash": "510274732",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "521197480",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "525805301",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "Entity_ResolveRecordID"
+  },
+  {
+   "hash": "529773442",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "546121377",
+   "offset": "1:0x12E29D8",
+   "verified": true
+  },
+  {
+   "hash": "549398675",
+   "offset": "1:0x49EDF68",
+   "verified": true
+  },
+  {
+   "hash": "552341017",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "EntitySpawnerToken_dtor"
+  },
+  {
+   "hash": "555290091",
+   "offset": "1:0x169BBD4",
+   "verified": true
+  },
+  {
+   "hash": "558121013",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "558457916",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "558947516",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "560604283",
+   "offset": "1:0x34D0FA8",
+   "verified": true,
+   "name": "ScriptValidator_ValidateProperty"
+  },
+  {
+   "hash": "562259196",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "565328916",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "566894273",
+   "offset": "1:0x33F9F08",
+   "verified": true,
+   "name": "CEnum_FromString"
+  },
+  {
+   "hash": "568074036",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "576792486",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "577858214",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "579997364",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "581736406",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "586028847",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "587736171",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "588017919",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "591932340",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "620961393",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "627643257",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "633871992",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "641375039",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "662970297",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "673454961",
+   "offset": "1:0x45E5AB0",
+   "verified": true,
+   "name": "InkSystem_ProcessInputEvents"
+  },
+  {
+   "hash": "677908004",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "678894266",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "699302975",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "699850570",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "701648326",
+   "offset": "1:0x169DA6C",
+   "verified": true
+  },
+  {
+   "hash": "709304039",
+   "offset": "1:0x29928E4",
+   "verified": true
+  },
+  {
+   "hash": "716262863",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "718092015",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "722348248",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "725019825",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "729787691",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "730629224",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "735526026",
+   "offset": "1:0x4C565C4",
+   "verified": true
+  },
+  {
+   "hash": "753917477",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "760357271",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "767974164",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "772484645",
+   "offset": "1:0x4836680",
+   "verified": true
+  },
+  {
+   "hash": "773462733",
+   "offset": "1:0x169F4A8",
+   "verified": true
+  },
+  {
+   "hash": "779107884",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "QuestPhaseInstance_ExecuteGraph"
+  },
+  {
+   "hash": "779771633",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "782345416",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "784334749",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "787099588",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "789200574",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "789758692",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "790570700",
+   "offset": "1:0x1CF50A8",
+   "verified": true
+  },
+  {
+   "hash": "791741616",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "792564143",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "797843833",
+   "offset": "1:0x1B1E5C4",
+   "verified": true
+  },
+  {
+   "hash": "803085170",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "PointOfInterestMappin_SetPhase"
+  },
+  {
+   "hash": "809178766",
+   "offset": "1:0x49FEE48",
+   "verified": true
+  },
+  {
+   "hash": "819682274",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "822035665",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "827454770",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "828704481",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "831340625",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "837162664",
+   "offset": "1:0x15B6494",
+   "verified": true
+  },
+  {
+   "hash": "837947027",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "838931066",
+   "offset": "1:0x3A30488",
+   "verified": true
+  },
+  {
+   "hash": "858525627",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "859509764",
+   "offset": "1:0xF3B138",
+   "verified": true
+  },
+  {
+   "hash": "859968306",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "860063879",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "863598217",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "864649396",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "870767282",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "871284607",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "882511585",
+   "offset": "2:0x35B708",
+   "verified": true
+  },
+  {
+   "hash": "895353572",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "898639042",
+   "offset": "1:0x34CFEA0",
+   "verified": true
+  },
+  {
+   "hash": "901290121",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "914361828",
+   "offset": "1:0x3EF33C0",
+   "verified": true
+  },
+  {
+   "hash": "930418367",
+   "offset": "1:0x33F19FC",
+   "verified": true
+  },
+  {
+   "hash": "937896921",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "949631709",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ResourceSerializer_ScheduleFinalizeJobs"
+  },
+  {
+   "hash": "951935761",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "956641309",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "961751128",
+   "offset": "3:0x1D437D0",
+   "verified": true
+  },
+  {
+   "hash": "964230275",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "971974506",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "980265300",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "986178536",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1001938036",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1003499294",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1015503702",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1028780548",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1035227485",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1043824250",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1070077985",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "VisionModeSystem_SetBraindanceMode"
+  },
+  {
+   "hash": "1071196892",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1087575974",
+   "offset": "1:0x33F9BAC",
+   "verified": true,
+   "name": "CEnum_Unserialize"
+  },
+  {
+   "hash": "1087711436",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1091515918",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1092645213",
+   "offset": "1:0x2566CC0",
+   "verified": true
+  },
+  {
+   "hash": "1093803822",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RenderProxy_SetHighlightParams"
+  },
+  {
+   "hash": "1129068773",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1147149338",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1155416829",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1156189659",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ScriptValidator_CompareTypeName"
+  },
+  {
+   "hash": "1156867868",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1158555307",
+   "offset": "1:0x46CC518",
+   "verified": true
+  },
+  {
+   "hash": "1159862457",
+   "offset": "1:0x452BB98",
+   "verified": true,
+   "name": "InkLogicController_OnUninitialize"
+  },
+  {
+   "hash": "1161620954",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1162790997",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1163138096",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1166499268",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1168449474",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1174100937",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1185093671",
+   "offset": "1:0x352E654",
+   "verified": true
+  },
+  {
+   "hash": "1186798404",
+   "offset": "1:0x2F814DC",
+   "verified": true
+  },
+  {
+   "hash": "1192609851",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1197113751",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1203614010",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1220550858",
+   "offset": "1:0x33F0BCC",
+   "verified": true
+  },
+  {
+   "hash": "1231151050",
+   "offset": "1:0x32D6A74",
+   "verified": true
+  },
+  {
+   "hash": "1239092911",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "TagSystem_AssignTag"
+  },
+  {
+   "hash": "1239944840",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1240567017",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1242467993",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1247874916",
+   "offset": "1:0x33DF960",
+   "verified": true
+  },
+  {
+   "hash": "1250309504",
+   "offset": "1:0x341108C",
+   "verified": true
+  },
+  {
+   "hash": "1259207082",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1261119056",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1272912818",
+   "offset": "1:0x33F121C",
+   "verified": true
+  },
+  {
+   "hash": "1276485642",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1282886281",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1283201918",
+   "offset": "1:0x27A3130",
+   "verified": true
+  },
+  {
+   "hash": "1285325497",
+   "offset": "1:0x352E888",
+   "verified": true,
+   "name": "ResourceSerializer_ExecuteFinalizationJob_Mac25",
+   "evidence": "docs/re/resource-finalization-macos-25.md"
+  },
+  {
+   "hash": "1285757088",
+   "offset": "1:0x4BC0650",
+   "verified": true
+  },
+  {
+   "hash": "1288284523",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1289831674",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1291460507",
+   "offset": "1:0x29988FC",
+   "verified": true
+  },
+  {
+   "hash": "1291678250",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1293470598",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1295749684",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1299073554",
+   "offset": "1:0x353BE9C",
+   "verified": true
+  },
+  {
+   "hash": "1299190886",
+   "offset": "1:0x2D35E60",
+   "verified": true
+  },
+  {
+   "hash": "1303056161",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1324079689",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1328643453",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1334372918",
+   "offset": "1:0x350CE74",
+   "verified": true,
+   "name": "CScriptData_ReadScriptsBundle"
+  },
+  {
+   "hash": "1350901460",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1365841885",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1369868711",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1383610914",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1391747923",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1391946771",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1396063719",
+   "offset": "1:0x46CC260",
+   "verified": true
+  },
+  {
+   "hash": "1397838546",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1409615660",
+   "offset": "1:0x2914C",
+   "verified": true
+  },
+  {
+   "hash": "1411585028",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1419388740",
+   "offset": "1:0x16A5E88",
+   "verified": true
+  },
+  {
+   "hash": "1426857557",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1427124093",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1442931401",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1444748215",
+   "offset": "1:0x2D371A4",
+   "verified": true
+  },
+  {
+   "hash": "1452677801",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1453806449",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1459046115",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1460172626",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1463381250",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1468405902",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1471948702",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeSystemWeather_GetEnvironmentDefinition"
+  },
+  {
+   "hash": "1477477253",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1482886888",
+   "offset": "1:0xF64C2C",
+   "verified": true
+  },
+  {
+   "hash": "1486197564",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1488657506",
+   "offset": "1:0x20C2964",
+   "verified": true
+  },
+  {
+   "hash": "1502487326",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1508445968",
+   "offset": "3:0x1CBE440",
+   "verified": true
+  },
+  {
+   "hash": "1518151849",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1518341917",
+   "offset": "1:0x33EEB7C",
+   "verified": true
+  },
+  {
+   "hash": "1523127443",
+   "offset": "1:0x16CFD54",
+   "verified": true
+  },
+  {
+   "hash": "1525942140",
+   "offset": "1:0x3148A1C",
+   "verified": true
+  },
+  {
+   "hash": "1546826631",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1554045441",
+   "offset": "1:0x315A2A8",
+   "verified": true
+  },
+  {
+   "hash": "1559305924",
+   "offset": "1:0x48D1B20",
+   "verified": true,
+   "name": "GetScriptGameInstance"
+  },
+  {
+   "hash": "1559565515",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "CommunitySystem_Update"
+  },
+  {
+   "hash": "1560575948",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1560690857",
+   "offset": "1:0x4BA9E7C",
+   "verified": true
+  },
+  {
+   "hash": "1567104722",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "QuestLoader_PhasePreloadCheck"
+  },
+  {
+   "hash": "1567972572",
+   "offset": "1:0x49FC114",
+   "verified": true
+  },
+  {
+   "hash": "1576079097",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1576214475",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeSystemEntity_AttachEntity"
+  },
+  {
+   "hash": "1577818648",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1581208818",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1605382457",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1606896499",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1607942199",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1609519068",
+   "offset": "1:0x16AFAC0",
+   "verified": true
+  },
+  {
+   "hash": "1610819180",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1610876887",
+   "offset": "2:0x37F608",
+   "verified": true
+  },
+  {
+   "hash": "1613572595",
+   "offset": "1:0x33C7AC4",
+   "verified": true
+  },
+  {
+   "hash": "1619947688",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1632836642",
+   "offset": "1:0x4BC0700",
+   "verified": true
+  },
+  {
+   "hash": "1652956141",
+   "offset": "1:0x33EEA08",
+   "verified": true
+  },
+  {
+   "hash": "1661459731",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1662006135",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1663588463",
+   "offset": "1:0x49FB940",
+   "verified": true
+  },
+  {
+   "hash": "1667176558",
+   "offset": "1:0x4714C14",
+   "verified": true,
+   "name": "InkWidget_GetLayer"
+  },
+  {
+   "hash": "1678240335",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1679234269",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "MeshAppearance_ReleaseReference"
+  },
+  {
+   "hash": "1680072097",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1686516516",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1693194103",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1697201926",
+   "offset": "1:0x33EE6C8",
+   "verified": true
+  },
+  {
+   "hash": "1704595399",
+   "offset": "3:0xE07848",
+   "verified": true
+  },
+  {
+   "hash": "1705753648",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1710828204",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1713350130",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1717736203",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1725745925",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1732384813",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeScene_DetachEntity"
+  },
+  {
+   "hash": "1735071309",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1737563910",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeSystemEntity_DetachEntity"
+  },
+  {
+   "hash": "1745688837",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "CBaseStack_ResolveContext"
+  },
+  {
+   "hash": "1745718955",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1750603530",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1759447004",
+   "offset": "1:0x3639294",
+   "verified": true
+  },
+  {
+   "hash": "1770638124",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1773342692",
+   "offset": "1:0x4CDA7E4",
+   "verified": true,
+   "name": "InputManager_ApplyOverrides"
+  },
+  {
+   "hash": "1782977934",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1782982010",
+   "offset": "1:0x2540924",
+   "verified": true
+  },
+  {
+   "hash": "1784060697",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1785460206",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1789323884",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1789995197",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1790971865",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RenderProxy_SetVisibility"
+  },
+  {
+   "hash": "1793381580",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1797004238",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "IScriptable_CheckExactClass"
+  },
+  {
+   "hash": "1812367097",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1821516328",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeSystemWeather_SetWeatherByIndex"
+  },
+  {
+   "hash": "1825078461",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1828854026",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1833321597",
+   "offset": "1:0x2994354",
+   "verified": true
+  },
+  {
+   "hash": "1848837259",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1862212562",
+   "offset": "1:0x314C310",
+   "verified": true
+  },
+  {
+   "hash": "1862391933",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1863723270",
+   "offset": "1:0x29940E8",
+   "verified": true
+  },
+  {
+   "hash": "1875775378",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "TagSystem_UnassignTag"
+  },
+  {
+   "hash": "1883248814",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "VehicleController_ToggleAuxLights"
+  },
+  {
+   "hash": "1886099929",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1886854234",
+   "offset": "1:0x4BD70B8",
+   "verified": true
+  },
+  {
+   "hash": "1891375155",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1894391003",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1897894088",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1909871168",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1910840518",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1911786590",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1918909597",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1921175500",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1926836641",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1933170724",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1933319146",
+   "offset": "1:0x2839920",
+   "verified": true
+  },
+  {
+   "hash": "1944983789",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ObjectSerializer_Prepare"
+  },
+  {
+   "hash": "1945256833",
+   "offset": "1:0x1586938",
+   "verified": true
+  },
+  {
+   "hash": "1946803430",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1953817742",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1955980450",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1962714757",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1963829073",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1964512489",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1968041397",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1974114769",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1976621012",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1987911572",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1990454186",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "1997150124",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2000000493",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2017202228",
+   "offset": "3:0x1CC3520",
+   "verified": true
+  },
+  {
+   "hash": "2019025759",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2020262298",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2038372664",
+   "offset": "1:0x33A32DC",
+   "verified": true
+  },
+  {
+   "hash": "2048921710",
+   "offset": "1:0x1D17FA0",
+   "verified": true
+  },
+  {
+   "hash": "2050111212",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "PlayerSystem_OnPlayerSpawned"
+  },
+  {
+   "hash": "2050958960",
+   "offset": "1:0x464C464",
+   "verified": true,
+   "name": "InkLayer_AttachWidgetTree"
+  },
+  {
+   "hash": "2055793037",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2057311186",
+   "offset": "1:0x28674",
+   "verified": true
+  },
+  {
+   "hash": "2059569944",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2065762423",
+   "offset": "1:0x2933C",
+   "verified": true
+  },
+  {
+   "hash": "2070546748",
+   "offset": "1:0x3529940",
+   "verified": true,
+   "name": "ScriptOpCodes_Register"
+  },
+  {
+   "hash": "2073438637",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2082938115",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2088215668",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2091718968",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "EntitySpawnerToken_GetWaitHandle"
+  },
+  {
+   "hash": "2108523742",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2123277913",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2124419179",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RenderProxy_UpdateVisibility"
+  },
+  {
+   "hash": "2132212063",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2137293272",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2141394294",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2143207210",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2149588021",
+   "offset": "1:0x33DC970",
+   "verified": true
+  },
+  {
+   "hash": "2152593462",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2169765670",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2182550867",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2185783107",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2189773454",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2192312669",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2193429752",
+   "offset": "1:0x31484F8",
+   "verified": true
+  },
+  {
+   "hash": "2201408271",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2203918127",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2204691412",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2215742962",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2229107513",
+   "offset": "1:0x2568110",
+   "verified": true
+  },
+  {
+   "hash": "2234523611",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "WorkspotSystem_GetWorkspotInstance"
+  },
+  {
+   "hash": "2243125895",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2249860539",
+   "offset": "1:0x2541A9C",
+   "verified": true
+  },
+  {
+   "hash": "2253007464",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2257327441",
+   "offset": "1:0x33EECB4",
+   "verified": true
+  },
+  {
+   "hash": "2257380238",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2257989935",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2259279169",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2263681375",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2272530537",
+   "offset": "1:0x169B90C",
+   "verified": true
+  },
+  {
+   "hash": "2288918343",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ResourceBank_ForgetResource"
+  },
+  {
+   "hash": "2289235854",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2293436409",
+   "offset": "1:0x33DC68C",
+   "verified": true
+  },
+  {
+   "hash": "2294423397",
+   "offset": "1:0x2993BA4",
+   "verified": true
+  },
+  {
+   "hash": "2296260874",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2301055367",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2311513403",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2314142249",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2318998714",
+   "offset": "1:0x33A2C38",
+   "verified": true
+  },
+  {
+   "hash": "2326751060",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2331398874",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2332097101",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2334794340",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeSystemWeather_SetWeatherByName"
+  },
+  {
+   "hash": "2339127253",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2341291776",
+   "offset": "1:0x255A500",
+   "verified": true
+  },
+  {
+   "hash": "2347184335",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2349406410",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2350453190",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2365013187",
+   "offset": "1:0x3411138",
+   "verified": true
+  },
+  {
+   "hash": "2394822845",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "PhysicsTraceResult_GetHitObject"
+  },
+  {
+   "hash": "2396396482",
+   "offset": "1:0x34066A0",
+   "verified": true,
+   "name": "CBaseRTTIType_sub_A0"
+  },
+  {
+   "hash": "2396624656",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2399343890",
+   "offset": "1:0x33F00F0",
+   "verified": true
+  },
+  {
+   "hash": "2400687915",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2418676960",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2422690229",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2429087120",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2435353906",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2439126103",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ScriptOpCodes_Handlers_Cast"
+  },
+  {
+   "hash": "2440956667",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2450934495",
+   "offset": "1:0x405A1BC",
+   "verified": true
+  },
+  {
+   "hash": "2462126272",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2473091853",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2484855215",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2487884020",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "IScriptable_CheckClass"
+  },
+  {
+   "hash": "2502822355",
+   "offset": "1:0x34D3388",
+   "verified": true
+  },
+  {
+   "hash": "2504426628",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2508272872",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2508398574",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2509382878",
+   "offset": "1:0x5186D5C",
+   "verified": true
+  },
+  {
+   "hash": "2515274237",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2515346652",
+   "offset": "1:0x3001900",
+   "verified": true
+  },
+  {
+   "hash": "2516523266",
+   "offset": "1:0x47186B4",
+   "verified": true,
+   "name": "InkWidget_SetLayer"
+  },
+  {
+   "hash": "2517385486",
+   "offset": "1:0x405AC48",
+   "verified": true
+  },
+  {
+   "hash": "2528203963",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2532345065",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2533261697",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2542474580",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2547979664",
+   "offset": "1:0x33EEE10",
+   "verified": true
+  },
+  {
+   "hash": "2549221846",
+   "offset": "3:0x1CB59D0",
+   "verified": true
+  },
+  {
+   "hash": "2550814383",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2555072442",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2563438228",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2571944848",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2577814646",
+   "offset": "1:0x352CBE0",
+   "verified": true
+  },
+  {
+   "hash": "2578426145",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2589849416",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2589919757",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2591902734",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2594581880",
+   "offset": "1:0x299399C",
+   "verified": true
+  },
+  {
+   "hash": "2600623427",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2601784524",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ISerializable_Clone"
+  },
+  {
+   "hash": "2613414901",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2621642443",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2621709954",
+   "offset": "1:0x314C61C",
+   "verified": true
+  },
+  {
+   "hash": "2627471740",
+   "offset": "1:0x3148DFC",
+   "verified": true
+  },
+  {
+   "hash": "2630817091",
+   "offset": "3:0x1CC3478",
+   "verified": true
+  },
+  {
+   "hash": "2635337807",
+   "offset": "3:0x1988560",
+   "verified": true,
+   "name": "InkSystem_Instance",
+   "kind": "data"
+  },
+  {
+   "hash": "2646156567",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ObjectSerializer_WriteToBuffer"
+  },
+  {
+   "hash": "2652844338",
+   "offset": "1:0x254329C",
+   "verified": true
+  },
+  {
+   "hash": "2655521326",
+   "offset": "1:0x3148DBC",
+   "verified": true
+  },
+  {
+   "hash": "2663121160",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2669615409",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ScriptOpCodes_Handlers_New"
+  },
+  {
+   "hash": "2670581865",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2671382832",
+   "offset": "1:0x452BA14",
+   "verified": true,
+   "name": "InkLogicController_OnInitialize"
+  },
+  {
+   "hash": "2679119876",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeSystemWeather_GetWeatherState"
+  },
+  {
+   "hash": "2684791781",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2690886846",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2693863796",
+   "offset": "1:0x33F5154",
+   "verified": true
+  },
+  {
+   "hash": "2694518184",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2698985195",
+   "offset": "1:0x46E149C",
+   "verified": true
+  },
+  {
+   "hash": "2706470629",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2715367827",
+   "offset": "1:0x33DCA34",
+   "verified": true
+  },
+  {
+   "hash": "2718585252",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2725066574",
+   "offset": "1:0x33F0A58",
+   "verified": true
+  },
+  {
+   "hash": "2741376473",
+   "offset": "1:0x4BC8578",
+   "verified": true
+  },
+  {
+   "hash": "2744524784",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "CBaseFunction_InternalExecute"
+  },
+  {
+   "hash": "2754221835",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2756580845",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2757309857",
+   "offset": "1:0x3406390",
+   "verified": true,
+   "name": "CBaseRTTIType_sub_90"
+  },
+  {
+   "hash": "2761217280",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2766774332",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2770550105",
+   "offset": "1:0x29CFBCC",
+   "verified": true
+  },
+  {
+   "hash": "2786924000",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2794985748",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2800370792",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2814122829",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2820769977",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2822971916",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2825091938",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2825115698",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2827546102",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2827685283",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2830528191",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2838044016",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RenderProxy_SetScanningState"
+  },
+  {
+   "hash": "2840271332",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeEntityRegistry_RegisterEntity"
+  },
+  {
+   "hash": "2855474741",
+   "offset": "1:0x4AAE484",
+   "verified": true
+  },
+  {
+   "hash": "2875532677",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2876238295",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2878476560",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2885296474",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2885423437",
+   "offset": "1:0x4059B90",
+   "verified": true
+  },
+  {
+   "hash": "2892305696",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2895803672",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2899158894",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2901686778",
+   "offset": "1:0x3530544",
+   "verified": true
+  },
+  {
+   "hash": "2905230720",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2906894766",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2907655218",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2912168594",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "VisualController_LoadDependencies"
+  },
+  {
+   "hash": "2920426135",
+   "offset": "1:0x33C7B9C",
+   "verified": true
+  },
+  {
+   "hash": "2923109755",
+   "offset": "1:0x50F0B24",
+   "verified": true
+  },
+  {
+   "hash": "2924630145",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2927677177",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2927916207",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2930319133",
+   "offset": "1:0x340653C",
+   "verified": true,
+   "name": "CBaseRTTIType_sub_98"
+  },
+  {
+   "hash": "2930880556",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2935816769",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2954893634",
+   "offset": "1:0x2D36924",
+   "verified": true
+  },
+  {
+   "hash": "2957779267",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2961422557",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2965381722",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2966785194",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2972174723",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2979505824",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2993489269",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2994539357",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "2996308699",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RenderData_Release"
+  },
+  {
+   "hash": "3005588198",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3007126651",
+   "offset": "1:0x169D840",
+   "verified": true
+  },
+  {
+   "hash": "3007129710",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3011230774",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3015323410",
+   "offset": "1:0x2543BD8",
+   "verified": true
+  },
+  {
+   "hash": "3027836941",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "VehicleSystem_ToggleGarageVehicle"
+  },
+  {
+   "hash": "3037343626",
+   "offset": "1:0x2834F9C",
+   "verified": true
+  },
+  {
+   "hash": "3040549301",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3051239827",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3061556363",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3061713918",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3062572522",
+   "offset": "1:0x2888558",
+   "verified": true
+  },
+  {
+   "hash": "3063747982",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3068279668",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "EntitySpawner_SpawnEntity"
+  },
+  {
+   "hash": "3074211043",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3115122781",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3121353053",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3123320294",
+   "offset": "1:0x2D369A4",
+   "verified": true
+  },
+  {
+   "hash": "3128897273",
+   "offset": "1:0x2993C94",
+   "verified": true
+  },
+  {
+   "hash": "3141736993",
+   "offset": "1:0x49EF9B4",
+   "verified": true
+  },
+  {
+   "hash": "3144298192",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "QuestsSystem_CreateContext"
+  },
+  {
+   "hash": "3151104823",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "EngineTime_Frequency"
+  },
+  {
+   "hash": "3154488017",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3156603266",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3169139695",
+   "offset": "1:0x4BE8F40",
+   "verified": true
+  },
+  {
+   "hash": "3187744995",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3190086920",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3224838039",
+   "offset": "1:0x279B54C",
+   "verified": true
+  },
+  {
+   "hash": "3227858325",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "QuestPhaseInstance_ExecuteNode"
+  },
+  {
+   "hash": "3230163856",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3234369044",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3243419919",
+   "offset": "1:0x29ACA3C",
+   "verified": true
+  },
+  {
+   "hash": "3265784567",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3267164509",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3273092100",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3273923080",
+   "offset": "1:0x223596C",
+   "verified": true
+  },
+  {
+   "hash": "3274382593",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3282744623",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3298233196",
+   "offset": "1:0x4562B58",
+   "verified": true,
+   "name": "Ink_SkipKey"
+  },
+  {
+   "hash": "3299551353",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3319334474",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3322021556",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3336425931",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3346991005",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3348625036",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3356142042",
+   "offset": "1:0x222D29C",
+   "verified": true,
+   "name": "ScriptReport_AddErrorSpan"
+  },
+  {
+   "hash": "3357288308",
+   "offset": "1:0x4724A38",
+   "verified": true,
+   "name": "InkWidget_TriggerEvent"
+  },
+  {
+   "hash": "3357477547",
+   "offset": "1:0x2CBDC",
+   "verified": true
+  },
+  {
+   "hash": "3360514727",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3362732471",
+   "offset": "1:0x3411F98",
+   "verified": true
+  },
+  {
+   "hash": "3370191745",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "IComponent_Toggle"
+  },
+  {
+   "hash": "3392610574",
+   "offset": "1:0x2998CBC",
+   "verified": true
+  },
+  {
+   "hash": "3396771723",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3397366218",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3407732393",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3410956665",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3414699684",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3414823260",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3423879019",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "QuestPhaseInstance_Initialize"
+  },
+  {
+   "hash": "3428782773",
+   "offset": "1:0x32F753C",
+   "verified": true
+  },
+  {
+   "hash": "3430220992",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3431666491",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3440071582",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3442350580",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "PersistentObject_InitializeState"
+  },
+  {
+   "hash": "3448403028",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3450075456",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3453960501",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3472383603",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3474888914",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3487575640",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3490519617",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3491172781",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "NodeRef_Create"
+  },
+  {
+   "hash": "3491501770",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3493083554",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3505328647",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3511554608",
+   "offset": "1:0x33F1450",
+   "verified": true
+  },
+  {
+   "hash": "3512345737",
+   "offset": "1:0x3EFCAF8",
+   "verified": true
+  },
+  {
+   "hash": "3516862860",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3523744305",
+   "offset": "1:0x33F1864",
+   "verified": true
+  },
+  {
+   "hash": "3530316258",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3531395320",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3535786886",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3536124104",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3547890198",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3550098299",
+   "offset": "1:0x4836894",
+   "verified": true
+  },
+  {
+   "hash": "3554894655",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3558023194",
+   "offset": "1:0x470B6D8",
+   "verified": true,
+   "name": "InkWidget_ScriptAddChild"
+  },
+  {
+   "hash": "3559149428",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3565531950",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3570081113",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3578095989",
+   "offset": "1:0x353BF0C",
+   "verified": true
+  },
+  {
+   "hash": "3578730042",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3587472501",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3589084925",
+   "offset": "1:0x452BCA8",
+   "verified": true,
+   "name": "InkLogicController_OnArrangeChildrenComplete"
+  },
+  {
+   "hash": "3596356635",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3599579551",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "ResourceSerializer_SchedulePostLoadJobs"
+  },
+  {
+   "hash": "3602585178",
+   "offset": "1:0x3EF4B1C",
+   "verified": true
+  },
+  {
+   "hash": "3610812145",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3616885354",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3620597889",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3625028135",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3628731410",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3629091567",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3640651778",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3641897435",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3643271896",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3649309656",
+   "offset": "1:0x36392CC",
+   "verified": true
+  },
+  {
+   "hash": "3651076302",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3651468101",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3651996672",
+   "offset": "1:0x31488E8",
+   "verified": true
+  },
+  {
+   "hash": "3652194890",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3654341116",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3654587904",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3659799256",
+   "offset": "1:0x299F3B0",
+   "verified": true
+  },
+  {
+   "hash": "3688018146",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3701814833",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3702071356",
+   "offset": "1:0x4CE1714",
+   "verified": true,
+   "name": "UserMapping_GetMappingCollection"
+  },
+  {
+   "hash": "3704936497",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3720157672",
+   "offset": "3:0xE02AD0",
+   "verified": true
+  },
+  {
+   "hash": "3724941976",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3726573919",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3729789488",
+   "offset": "1:0x2236538",
+   "verified": true
+  },
+  {
+   "hash": "3738306637",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3740082313",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3747497049",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3766105236",
+   "offset": "1:0x2551FD0",
+   "verified": true
+  },
+  {
+   "hash": "3767412582",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3768970711",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3773711711",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3775726605",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3776734053",
+   "offset": "1:0x25671F0",
+   "verified": true
+  },
+  {
+   "hash": "3778157291",
+   "offset": "1:0x33C73F8",
+   "verified": true
+  },
+  {
+   "hash": "3778698806",
+   "offset": "1:0x2994604",
+   "verified": true
+  },
+  {
+   "hash": "3781555926",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3784190201",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3786352462",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3788831437",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3791200470",
+   "offset": "1:0x33C4FBC",
+   "verified": true
+  },
+  {
+   "hash": "3800374702",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeScene_AttachEntity"
+  },
+  {
+   "hash": "3819248393",
+   "offset": "1:0x33A3054",
+   "verified": true
+  },
+  {
+   "hash": "3821313144",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3832485534",
+   "offset": "1:0x3406208",
+   "verified": true,
+   "name": "CBaseRTTIType_sub_80"
+  },
+  {
+   "hash": "3835906898",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3836349613",
+   "offset": "1:0x33F0EE8",
+   "verified": true
+  },
+  {
+   "hash": "3837282705",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3838902701",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3842262202",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3842971216",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3847564236",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3855342365",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3862643410",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3878623943",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "RuntimeEntityRegistry_UnregisterEntity"
+  },
+  {
+   "hash": "3904113489",
+   "offset": "1:0x2B0AC",
+   "verified": true
+  },
+  {
+   "hash": "3908306212",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3910611859",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3921966113",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3922131631",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3926653452",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3947570603",
+   "offset": "1:0x3418988",
+   "verified": true
+  },
+  {
+   "hash": "3960382686",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3961524856",
+   "offset": "1:0x0",
+   "verified": false,
+   "name": "SoundBankManager_ReadSoundBanksJson"
+  },
+  {
+   "hash": "3972601611",
+   "offset": "1:0x381C0D0",
+   "verified": true
+  },
+  {
+   "hash": "3978435378",
+   "offset": "1:0x33DC998",
+   "verified": true
+  },
+  {
+   "hash": "3993832650",
+   "offset": "1:0x3444C84",
+   "verified": true,
+   "name": "ScriptBundle_dtor"
+  },
+  {
+   "hash": "3996274560",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "3998356057",
+   "offset": "1:0x339A688",
+   "verified": true
+  },
+  {
+   "hash": "4002093843",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4007601841",
+   "offset": "1:0x133A8E4",
+   "verified": true,
+   "name": "CGameFramework_InitializeGameInstance"
+  },
+  {
+   "hash": "4010810747",
+   "offset": "1:0x283A3B8",
+   "verified": true
+  },
+  {
+   "hash": "4010864382",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4014159024",
+   "offset": "1:0x2552328",
+   "verified": true
+  },
+  {
+   "hash": "4021427115",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4029647147",
+   "offset": "1:0x283A7E4",
+   "verified": true
+  },
+  {
+   "hash": "4045196960",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4051123539",
+   "offset": "1:0x2551B9C",
+   "verified": true
+  },
+  {
+   "hash": "4059182261",
+   "offset": "1:0x2552B68",
+   "verified": true
+  },
+  {
+   "hash": "4064273953",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4067503188",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4072456726",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4080898953",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4081008117",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4085278843",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4095436033",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4096926792",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4098549650",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4118309416",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4125893577",
+   "offset": "1:0x353A06C",
+   "verified": true
+  },
+  {
+   "hash": "4129169021",
+   "offset": "1:0x283477C",
+   "verified": true
+  },
+  {
+   "hash": "4134103329",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4142009574",
+   "offset": "1:0x4E3B114",
+   "verified": true
+  },
+  {
+   "hash": "4175699423",
+   "offset": "1:0x350ADAC",
+   "verified": true
+  },
+  {
+   "hash": "4196866905",
+   "offset": "1:0x4CE12B8",
+   "verified": true,
+   "name": "UserMapping_ClearRuntimeDataOnRawMappings"
+  },
+  {
+   "hash": "4201325776",
+   "offset": "1:0x33C7CEC",
+   "verified": true
+  },
+  {
+   "hash": "4213741335",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4219677283",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4223669659",
+   "offset": "1:0x22540EC",
+   "verified": true
+  },
+  {
+   "hash": "4223801011",
+   "offset": "1:0x22218A8",
+   "verified": true
+  },
+  {
+   "hash": "4224523662",
+   "offset": "1:0x34D1180",
+   "verified": true,
+   "name": "ScriptValidator_CompareType"
+  },
+  {
+   "hash": "4225172064",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4226537809",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4228123904",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4231927464",
+   "offset": "1:0x27A2FD0",
+   "verified": true
+  },
+  {
+   "hash": "4238559994",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4248638169",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4254156293",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4255339662",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4257066034",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4260069166",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4261741031",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4265260242",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4275058446",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4282806013",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4284882427",
+   "offset": "1:0x45E95DC",
+   "verified": true,
+   "name": "InkSystem_ProcessCharacterEvent"
+  },
+  {
+   "hash": "4285205681",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4286452916",
+   "offset": "1:0x0",
+   "verified": false
+  },
+  {
+   "hash": "4292220681",
+   "offset": "1:0x36393EC",
+   "verified": true
+  }
+ ]
+}
