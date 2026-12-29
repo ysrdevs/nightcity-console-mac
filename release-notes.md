@@ -1,5 +1,7 @@
 # NightCity Console for Mac
 
+[2.1.1 crash hotfix for Steam and GOG](docs/RELEASE-2.1.1-PUBLIC.md)
+
 [2.1.0 for Cyberpunk 2077 2.5.1 on Steam and GOG](docs/RELEASE-2.1.0-PUBLIC.md)
 
 [2.0.3 for Steam 2.5.0](docs/RELEASE-2.0.3-PUBLIC.md)

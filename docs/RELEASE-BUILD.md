@@ -22,7 +22,7 @@ The archived baseline ZIP has SHA-256:
 19f83a8546819cf09091bb836e585940eaed23a87447009184249d5d2f031151
 ```
 
-For 2.1.0, supply both prepared 2.5.1 storefront payloads and the pinned EX inputs in addition to the
+For 2.1.x, supply both prepared 2.5.1 storefront payloads and the pinned EX inputs in addition to the
 compatibility dependencies. The public checkout assembles these binaries; it
 does not build the private native runtime or framework ports.
 

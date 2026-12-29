@@ -30,10 +30,12 @@ A native Apple Silicon in-game console, cheat menu, and item browser for Cyberpu
 
 ## Status
 
-**NightCity Console 2.1.0 targets the Steam and GOG editions of Cyberpunk 2077 2.5.1 on Apple Silicon.**
+**NightCity Console 2.1.1 targets the Steam and GOG editions of Cyberpunk 2077 2.5.1 on Apple Silicon.**
 The launcher identifies the game in the selected folder and loads the matching native runtime.
 If you still use Steam 2.5.0, stay on [2.0.3](docs/RELEASE-2.0.3-PUBLIC.md).
-See [what’s new in 2.1.0](docs/RELEASE-2.1.0-PUBLIC.md).
+The [2.1.1 hotfix](docs/RELEASE-2.1.1-PUBLIC.md) targets crashes in clothing assembly and script loading.
+After replacing the app, click **Reinstall NightCity Console** in each game folder before playing.
+See [what’s new in 2.1.0](docs/RELEASE-2.1.0-PUBLIC.md) for the full feature list.
 
 The bundled foundation includes macOS RED4ext, ArchiveXL, TweakXL, scoped
 Codeware, Input Loader, Mod Settings and the redscript compiler. VA,
@@ -90,7 +92,7 @@ Prefer a walkthrough? Watch the install and usage video:
 
 [![Watch the install and usage video](https://img.youtube.com/vi/VOUMaNLSAV0/hqdefault.jpg)](https://youtu.be/VOUMaNLSAV0)
 
-Apple has notarized the Developer ID signed app and DMG. The ZIP contains the same stapled app. See the [2.1.0 checksums and verification results](docs/RELEASE-2.1.0-VALIDATION.json).
+Apple has notarized the Developer ID signed app and DMG. The ZIP contains the same stapled app. See the [2.1.1 checksums and verification results](docs/RELEASE-2.1.1-VALIDATION.json).
 
 1. Download the DMG or ZIP from [Releases](../../releases).
 2. Open the DMG or extract the ZIP, then drag NightCity Console into Applications.
@@ -174,7 +176,7 @@ This builds `build/libcyberconsole_overlay.dylib` and does not install into or
 launch the game. It fetches pinned Dear ImGui and Lua inputs when needed.
 
 For a complete launcher build, follow [release assembly instructions](docs/RELEASE-BUILD.md).
-A 2.1.0 build requires the compatibility dependencies, the verified Steam and GOG
+A 2.1.x build requires the compatibility dependencies, the verified Steam and GOG
 payloads, and the pinned optional mod inputs. Use `tools/sign-notarize.sh` with an
 Apple Developer ID for signing and notarization. The launcher uses prebuilt native
 dependencies from the separate projects.

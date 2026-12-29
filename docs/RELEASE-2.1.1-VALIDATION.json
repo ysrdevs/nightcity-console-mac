@@ -1,0 +1,73 @@
+{
+  "version": "2.1.1",
+  "bundleIdentifier": "dev.ysr.nightcityconsole",
+  "gameVersion": "2.5.1",
+  "gameBuild": 5832355,
+  "checks": "Offline installation, compilation, sanitizer and package tests. The original crash scenarios have not been confirmed on the reporting Macs.",
+  "upgradeFrom": {
+    "version": "2.1.0",
+    "zipSHA256": "bec225f7b01e2d03a9b541f9fdae3e1471406584f8b96480e5661491bbb2e181"
+  },
+  "storefronts": {
+    "Steam": {
+      "manifestSHA256": "4351d1ea48775d14fa0405ab9ef65dbbf81794461b85021fbbbd3b065b459004",
+      "installedFilesMatchingReceipt": 110,
+      "changedManagedFiles": 3,
+      "upgradeReceiptCasesPassed": [
+        "both present",
+        "neither present",
+        "missing staging receipt",
+        "missing runtime receipt"
+      ],
+      "interruptedUpgradeRollback": true,
+      "editedFileProtection": true,
+      "repeatInstall": true,
+      "scriptCompilation": [
+        "core",
+        "optional EX",
+        "existing modded installation"
+      ],
+      "unchangedUserModFilesInModdedFixture": 155
+    },
+    "GOG": {
+      "manifestSHA256": "2a0ce460d564426219415fb42356c8fda18f2702dabce2da92ca2f6449b813bd",
+      "installedFilesMatchingReceipt": 110,
+      "changedManagedFiles": 3,
+      "upgradeReceiptCasesPassed": [
+        "both present",
+        "neither present",
+        "missing staging receipt",
+        "missing runtime receipt"
+      ],
+      "interruptedUpgradeRollback": true,
+      "editedFileProtection": true,
+      "repeatInstall": true,
+      "scriptCompilation": [
+        "core",
+        "optional EX",
+        "existing modded installation"
+      ],
+      "unchangedUserModFilesInModdedFixture": 155
+    }
+  },
+  "notarization": {
+    "app": "Accepted",
+    "dmg": "Accepted"
+  },
+  "archiveVerification": {
+    "originalAppFilesMatchedPerCopy": 639,
+    "onlyAdditionalFile": "Contents/CodeResources",
+    "signatureAndStapleValidatedOnBothCopies": true,
+    "gatekeeperAcceptedBothCopies": true
+  },
+  "downloads": {
+    "NightCity-Console-for-Mac.dmg": {
+      "sha256": "82775da92fe8518d92d5fe24c0de8ee13edcbe930d377af360a210e601fdc8cc",
+      "bytes": 157222195
+    },
+    "NightCity-Console-for-Mac.zip": {
+      "sha256": "06193f89bfedb6886a45378afbdceff8c0d098c24c5a20769427647c27ce3c6b",
+      "bytes": 140161822
+    }
+  }
+}
